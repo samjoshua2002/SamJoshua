@@ -1,0 +1,42 @@
+# The game server, the sign-in service and its database, for a computer of your own that is always on.
+# Copy example.env to .env, fill it in, put a web server with HTTPS in front of the two ports, then:  docker compose up -d
+name: sam-joshua-chess
+services:
+  games:
+    build: { context: .., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    environment:
+      ORIGINS: ${SITE_URL:?}
+      SIGN_IN: ${SIGN_IN_URL:?}/realms/chess
+      SIGN_IN_CLIENT: chess-website
+      TRUST_PROXY: "1"
+    ports: ["127.0.0.1:5190:5190"]
+    volumes: ["games:/data"]
+  sign-in:
+    image: quay.io/keycloak/keycloak:26.8.4
+    restart: unless-stopped
+    command: start --import-realm
+    depends_on: { database: { condition: service_healthy } }
+    environment:
+      KC_HOSTNAME: ${SIGN_IN_URL:?}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${DATABASE_PASSWORD:?}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${ADMIN_NAME:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      SITE_URL: ${SITE_URL:?}
+      JAVA_OPTS_APPEND: -Dkeycloak.migration.replace-placeholders=true
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./keycloak/chess-realm.json:/opt/keycloak/data/import/chess-realm.json:ro
+      - ./keycloak/theme/chess:/opt/keycloak/themes/chess:ro
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_DB: keycloak, POSTGRES_USER: keycloak, POSTGRES_PASSWORD: "${DATABASE_PASSWORD:?}" }
+    volumes: ["people:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U keycloak"], interval: 5s, timeout: 3s, retries: 20 }
+volumes: { games: {}, people: {} }

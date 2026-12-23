@@ -1,0 +1,5 @@
+// Shrinks the exported models for the web: node tools/pack.mjs in.glb out.glb
+import { NodeIO } from '@gltf-transform/core'; import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'; import { simplify, weld, reorder, quantize, prune, dedup } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
+const [a, b, ratio] = process.argv.slice(2); // a ratio below 1 also drops triangles, for shadows and reflections
+ await MeshoptEncoder.ready; const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }); const d = await io.read(a);
+await d.transform(dedup(), weld(), ...(ratio ? [simplify({ simplifier: MeshoptSimplifier, ratio: +ratio, error: .004 })] : []), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeColor: 8 }), prune()); d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); await io.write(b, d);

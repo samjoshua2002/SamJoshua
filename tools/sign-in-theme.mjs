@@ -1,0 +1,7 @@
+// Copies the site's own font, knight and evening sky into the sign-in page's theme. Run again if the drawings change:  node tools/sign-in-theme.mjs
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { art, THEME } from '../src/art.js';
+const to = new URL('../server/keycloak/theme/chess/login/resources/', import.meta.url).pathname, top = new URL('..', import.meta.url).pathname; for (const d of ['img', 'font', 'css']) mkdirSync(to + d, { recursive: true });
+cpSync(top + 'node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2', to + 'font/mona-sans.woff2'); cpSync(top + 'node_modules/@fontsource-variable/mona-sans/LICENSE', to + 'font/LICENSE'); cpSync(top + 'public/pieces/knight-umber.webp', to + 'img/knight.webp'); cpSync(top + 'public/favicon.ico', to + 'img/favicon.ico');
+const html = art('lamp', 31, { x: 730, y: 330, r: 225, from: 540, far: .52, near: .4 }), layers = [...html.matchAll(/<svg[^>]*viewBox="([^"]+)"[^>]*>([\s\S]*?)<\/svg>/g)], [w, h] = layers[0][1].split(' ').slice(2).map(Number), [a, b] = THEME.lamp.sky;
+writeFileSync(to + 'img/evening.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#sky)"/>${layers.map(l => l[2]).join('')}</svg>`); console.log(w, h, layers.length, THEME.lamp.ground);

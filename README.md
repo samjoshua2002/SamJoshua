@@ -1,71 +1,32 @@
-# Getting Started with Create React App
+# Sam Joshua, portfolio
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A portfolio told through a game of chess: a 3D room that turns into flat drawings, and a full chess game behind the joystick.
 
-## Available Scripts
+## Run it
 
-In the project directory, you can run:
+```bash
+npm install
+npm run dev
+```
 
-### `npm start`
+The site opens at http://localhost:5180. `npm run build` writes the finished site to `dist`.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## What is where
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+- `src/content.js` holds the words about the projects, work and skills. Start here to change what the site says.
+- `src/page.js` is the page, `src/style.css` its styles, `src/art.js` the drawings, `src/world.js` and `src/stage.js` the 3D room.
+- `src/ending.js` is the board at the end of the page.
+- `src/play/` is the chess game: rules, computer player, puzzles, review, stats.
+- `server/` is optional: games between friends, the live lobby and accounts. The site hides those parts until `VITE_PLAY_SERVER` and `VITE_SIGN_IN` are set.
+- `tools/` holds the tests and the scripts that made the pictures.
 
-### `npm test`
+## Tests
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+node --test tools/stats.test.mjs tools/songs.test.mjs
+cd server && node --test
+```
 
-### `npm run build`
+## Thanks
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
-# SamJoshua
+The computer player is [Stockfish](https://stockfishchess.org) (GPL-3.0, see `public/engine/README.txt`), the puzzles are from [Lichess](https://lichess.org), and the piano is Alexander Holm's Salamander Grand (see `public/piano/LICENCE.txt`).

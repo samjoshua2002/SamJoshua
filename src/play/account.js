@@ -1,0 +1,25 @@
+// Accounts. Signing in happens on the Keycloak page, so this site never sees a password: it only receives a short-lived pass (OpenID Connect, authorization code with PKCE).
+const ISSUER = (import.meta.env.VITE_SIGN_IN ?? (import.meta.env.DEV ? 'http://localhost:8080/realms/chess' : '')).replace(/\/$/, ''), CLIENT = import.meta.env.VITE_SIGN_IN_CLIENT ?? 'chess-website', KEEP = 'sam-joshua-sign-in';
+export const offered = !!ISSUER; export let user = null; let pass = null, ends = 0, meta = null, busy = null; const listeners = new Set(); export const onChange = f => { listeners.add(f); return () => listeners.delete(f); }, tell = () => listeners.forEach(f => f(user));
+const url64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''), random = n => url64(crypto.getRandomValues(new Uint8Array(n))), home = () => location.origin + '/', claims = t => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))));
+const store = { get: k => { try { return JSON.parse(sessionStorage.getItem(KEEP + k)); } catch { return null; } }, set: (k, v) => { try { v === null ? sessionStorage.removeItem(KEEP + k) : sessionStorage.setItem(KEEP + k, JSON.stringify(v)); } catch { /* the sign-in then lasts until the page closes */ } } };
+async function about() { if (meta) return meta; const r = await fetch(ISSUER + '/.well-known/openid-configuration', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('no sign-in'); const m = await r.json(); if (m.issuer !== ISSUER) throw new Error('This is a different sign-in service.'); return meta = m; }
+/** Goes to the sign-in page, or straight to the page for new accounts. */
+export async function signIn({ fresh = false } = {}) {
+  let m; try { m = await about(); } catch { throw new Error('Signing in is not available right now. You can still play without an account.'); } const verifier = random(48), state = random(18), nonce = random(18), challenge = url64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  store.set('-ask', { verifier, state, nonce, back: location.pathname + location.search + '#play' }); location.assign(m.authorization_endpoint + '?' + new URLSearchParams({ client_id: CLIENT, redirect_uri: home(), response_type: 'code', scope: 'openid profile', state, nonce, code_challenge: challenge, code_challenge_method: 'S256', ...(fresh && { prompt: 'create' }) }));
+}
+async function trade(form) { const m = await about(), r = await fetch(m.token_endpoint, { method: 'POST', body: new URLSearchParams({ client_id: CLIENT, ...form }) }); if (!r.ok) throw new Error('The sign-in did not go through. Try again.'); return r.json(); }
+function take(t, nonce) { const c = t.id_token ? claims(t.id_token) : null; if (c) { if (c.iss !== ISSUER || ![].concat(c.aud).includes(CLIENT) || (nonce && c.nonce !== nonce)) throw new Error('The sign-in answer did not match. Try again.'); user = { id: c.sub, name: c.preferred_username || c.name || 'Player' }; store.set('-id', t.id_token); } pass = t.access_token; ends = Date.now() + (t.expires_in - 20) * 1000; if (t.refresh_token) store.set('-stay', t.refresh_token); tell(); }
+/** Is this page load the way back from the sign-in page? */
+export const returning = () => { const p = new URLSearchParams(location.search); return !!(p.get('state') && (p.get('code') || p.get('error')) && store.get('-ask')); };
+/** Finishes a sign-in, or picks up the one this tab already had. Returns a sentence if something went wrong. */
+export async function resume() {
+  if (!offered) return null;
+  if (returning()) { const p = new URLSearchParams(location.search), a = store.get('-ask'); store.set('-ask', null); history.replaceState(null, '', a.back); if (p.get('state') !== a.state) return 'The sign-in answer did not match. Try again.'; if (p.get('error')) return p.get('error') === 'access_denied' ? null : 'The sign-in was not finished.'; try { take(await trade({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: home(), code_verifier: a.verifier }), a.nonce); } catch (e) { return e.message; } return null; }
+  if (!user && store.get('-stay')) await token(); return null;
+}
+/** A pass that is valid now, or null for guests. */
+export async function token() { if (pass && Date.now() < ends) return pass; const stay = store.get('-stay'); if (!stay) return null; busy ??= trade({ grant_type: 'refresh_token', refresh_token: stay }).then(t => take(t)).catch(() => { pass = user = null; store.set('-stay', null); tell(); }).finally(() => { busy = null; }); await busy; return pass; }
+export async function signOut() { const id = store.get('-id'); pass = user = null; store.set('-stay', null); store.set('-id', null); tell(); try { const m = await about(); if (m.end_session_endpoint) location.assign(m.end_session_endpoint + '?' + new URLSearchParams({ client_id: CLIENT, post_logout_redirect_uri: home(), ...(id && { id_token_hint: id }) })); } catch { /* signed out here at least */ } }
+export const manage = () => ISSUER + '/account';

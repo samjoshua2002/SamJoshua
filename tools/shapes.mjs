@@ -1,0 +1,16 @@
+// Traces the outline of each photographed piece, for the flat drawings. node tools/shapes.mjs → src/shapes.js
+import sharp from 'sharp'; import { writeFileSync } from 'node:fs';
+const KINDS = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king'], out = {}; let heart = null;
+for (const k of KINDS) {
+  const { data, info } = await sharp(`public/pieces/${k}-umber.webp`).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), P = 2, iw = info.width, ih = info.height, w = iw + P * 2, h = ih + P * 2, on = (x, y) => { x -= P; y -= P; return x >= 0 && y >= 0 && x < iw && y < ih && data[(y * iw + x) * info.channels + info.channels - 1] > 127; };
+  // walk round the edge, keeping the piece on the right
+  const rings = []; for (const low of [true, false]) { // once from the foot, once from the top, in case the crown is a part of its own
+  let sx = 0, sy = 0; find: for (sy = low ? h - 1 : 0; sy >= 0 && sy < h; sy += low ? -1 : 1) for (sx = 0; sx < w; sx++) if (on(sx, sy)) break find; const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], pts = []; let x = sx, y = sy, d = low ? 4 : 0;
+  do { pts.push([x, y]); let n = (d + 6) % 8, i = 0; for (; i < 8; i++) { const [a, b] = D[(n + i) % 8]; if (on(x + a, y + b)) { d = (n + i) % 8; x += a; y += b; break; } } if (i === 8) break; } while ((x !== sx || y !== sy) && pts.length < 40000);
+  const thin = (p, e) => { let m = 0, at = 0; const [a, b] = [p[0], p.at(-1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; for (let i = 1; i < p.length - 1; i++) { const q = Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / L; if (q > m) { m = q; at = i; } } return m > e ? [...thin(p.slice(0, at + 1), e).slice(0, -1), ...thin(p.slice(at), e)] : [a, b]; };
+  const half = pts.length >> 1, slim = [...thin(pts.slice(0, half + 1), 1.1).slice(0, -1), ...thin(pts.slice(half), 1.1)], S = 100 / 340, cx = w / 2, by = h - 2, ring = slim.map(([a, b]) => [+((a - cx) * S).toFixed(1), +((b - by) * S).toFixed(1)]); if (low || Math.min(...ring.map(q => q[1])) < Math.min(...rings[0].map(q => q[1])) - 3) rings.push(ring); if (low) continue; }
+  out[k] = rings; const S = 100 / 340, cx = w / 2, by = h - 2;
+  if (k === 'knight') { let best = 0; for (let yy = 20; yy < h - 20; yy += 6) for (let xx = 20; xx < w - 20; xx += 6) { if (!on(xx, yy)) continue; let r = best; grow: for (; r < 400; r += 2) for (let a = 0; a < 24; a++) { const u = Math.round(xx + Math.cos(a * .2618) * r), v = Math.round(yy + Math.sin(a * .2618) * r); if (u < 0 || v < 0 || u >= w || v >= h || !on(u, v)) break grow; } if (r > best) { best = r; heart = [+((xx - cx) * S).toFixed(1), +((yy - by) * S).toFixed(1), +(r * S).toFixed(1)]; } } }
+}
+writeFileSync('src/shapes.js', `// Outlines of the pieces, traced from their photographs by tools/shapes.mjs. The foot stands on 0, 0; 100 is one unit of the set.\nexport const SHAPES = ${JSON.stringify(out)};\n// the widest spot inside the knight: x, y, radius\nexport const HEART = ${JSON.stringify(heart)};\n`);
+console.log(Object.entries(out).map(([k, p]) => `${k} ${p.map(r => r.length).join('+')}pts h${Math.round(-Math.min(...p.flat().map(q => q[1])))}`).join(' | '), '| heart', heart);

@@ -1,0 +1,2 @@
+import sharp from 'sharp'; import fs from 'fs'; import path from 'path'; const [dir, out] = process.argv.slice(2);
+for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.raw'))) { const [, n, w, h, c] = f.match(/^(.+)_(\d+)x(\d+)x(\d)\.raw$/); const r = await sharp(fs.readFileSync(path.join(dir, f)), { raw: { width: +w, height: +h, channels: +c } }).webp({ quality: n.endsWith('_d') || n === 'metal' ? 84 : 86 }).toFile(path.join(out, n + '.webp')); console.log(n, w, h, Math.round(r.size / 1024) + ' KB'); }

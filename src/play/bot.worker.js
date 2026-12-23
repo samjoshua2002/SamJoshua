@@ -1,0 +1,32 @@
+// A small chess player of my own, for the kinds of chess Stockfish does not know and for the gentlest levels. It looks a few moves ahead and weighs up what it sees.
+import { P, N, B, R, Q, K, parse, moves, play, ended, inCheck, toUci, fromUci, key } from './rules.js';
+const V = [0, 100, 320, 330, 500, 940, 0], ATOM = [0, 100, 200, 220, 430, 900, 0], MATE = 30000, file = s => s & 7, rank = s => s >> 3, far = s => Math.max(Math.abs(file(s) - 3.5), Math.abs(rank(s) - 3.5)) - .5;
+// how much each kind of piece likes each square, seen from White's side
+const LIKES = [0, P, N, B, R, Q, K, 7].map(p => Int16Array.from({ length: 64 }, (_, s) => { const f = file(s), r = rank(s), c = far(s), mid = 3.5 - Math.abs(f - 3.5); return p === P ? [0, 0, 4, 12, 26, 48, 86, 0][r] + (r > 1 && r < 5 ? mid * 5 : 0) : p === N ? 24 - c * 18 - (r === 0 ? 10 : 0) : p === B ? 14 - c * 8 - (r === 0 ? 10 : 0) : p === R ? (r === 6 ? 22 : 0) + (r === 0 ? mid * 3 : 0) : p === Q ? 6 - c * 4 : p === K ? (r === 0 ? (f > 5 || f < 2 ? 26 : f === 2 ? 14 : 0) : -18 * r) : p === 7 ? 30 - c * 18 : 0; }));
+let nodes = 0, stop = 0, killers = [], past = new Map(); const OUT = Symbol('time');
+function weigh(pos) {
+  const { b, variant } = pos; if (variant === 'antichess') { let s = 0; for (let i = 0; i < 64; i++) { const p = b[i]; if (p) s -= Math.sign(p) * (100 + [0, 0, 12, 4, 20, 8, 14][Math.abs(p)]); } return s * pos.turn; }
+  let s = 0, heavy = 0; const v = variant === 'atomic' ? ATOM : V; for (let i = 0; i < 64; i++) { const p = b[i]; if (!p) continue; const a = p > 0 ? p : -p; if (a !== P && a !== K) heavy += v[a]; if (a === K) continue; s += p > 0 ? v[a] + LIKES[a][i] : -(v[a] + LIKES[a][i ^ 56]); }
+  const [w, k] = pos.kings, late = heavy < 2600 ? 7 : K; if (variant === 'racingKings') return Math.round(s * .5 + (rank(w) - rank(k)) * 170) * pos.turn; if (w >= 0) s += LIKES[late][w]; if (k >= 0) s -= LIKES[late][k ^ 56];
+  if (pos.pocket) for (let p = 1; p < 6; p++) s += (pos.pocket[0][p] - pos.pocket[1][p]) * (V[p] * 1.08 + 20); if (variant === 'kingOfTheHill') s += (far(k) - far(w)) * (heavy < 4200 ? 95 : 34); if (variant === 'threeCheck') s += [0, 170, 520, 0][pos.checks[0]] - [0, 170, 520, 0][pos.checks[1]];
+  if (variant === 'horde') for (let i = 0; i < 64; i++) if (b[i] === P) s += rank(i) * 5; return Math.round(s) * pos.turn;
+}
+const takes = (pos, m) => m.drop ? 0 : m.rook >= 0 ? 0 : Math.abs(pos.b[m.to]) || (Math.abs(pos.b[m.from]) === P && file(m.from) !== file(m.to) ? P : 0);
+const order = (pos, l, d, first) => { const k = killers[d]; for (const m of l) { const t = takes(pos, m); m.o = first && m.from === first.from && m.to === first.to && m.drop === first.drop && m.promo === first.promo ? 1e6 : t ? 1e4 + V[t] * 10 - V[Math.abs(pos.b[m.from])] : m.promo ? 9e3 + m.promo : k && k.from === m.from && k.to === m.to ? 8e3 : 0; } return l.sort((x, y) => y.o - x.o); };
+function quiet(pos, a, z, d) { // follow the captures until things calm down
+  if (!(++nodes & 1023) && performance.now() > stop) throw OUT; const e = ended(pos); if (e) return e.winner * pos.turn * (MATE - 50 - d); const s = weigh(pos); if (d > 7) return s; if (pos.variant !== 'antichess') { if (s >= z) return s; if (s > a) a = s; }
+  const l = moves(pos); if (!l.length) return dead(pos, 50 + d); const hits = l.filter(m => takes(pos, m) || m.promo === Q); if (!hits.length) return s; let best = pos.variant === 'antichess' ? -MATE : s; for (const m of order(pos, hits, 99)) { const v = -quiet(play(pos, m), -z, -a, d + 1); if (v > best) { best = v; if (v > a) a = v; if (a >= z) break; } } return best;
+}
+const dead = (pos, d) => pos.variant === 'antichess' ? MATE - d : inCheck(pos) ? -(MATE - d) : 0;
+function search(pos, depth, a, z, d) {
+  if (!(++nodes & 1023) && performance.now() > stop) throw OUT; const e = ended(pos); if (e) return e.winner * pos.turn * (MATE - d); if (pos.half >= 100) return 0; const check = inCheck(pos); if (check && d < 12) depth++; if (depth <= 0) return quiet(pos, a, z, 0);
+  const l = moves(pos); if (!l.length) return dead(pos, d); if (l.length === 1 && d < 12) depth++; let best = -MATE, n = 0;
+  for (const m of order(pos, l, d)) { const q = play(pos, m); let v; if (n > 3 && depth > 2 && !check && m.o < 8e3) { v = -search(q, depth - 2, -a - 1, -a, d + 1); if (v > a) v = -search(q, depth - 1, -z, -a, d + 1); } else if (n) { v = -search(q, depth - 1, -a - 1, -a, d + 1); if (v > a && v < z) v = -search(q, depth - 1, -z, -a, d + 1); } else v = -search(q, depth - 1, -z, -a, d + 1); n++; if (v > best) { best = v; if (v > a) a = v; if (a >= z) { if (!takes(pos, m)) killers[d] = m; break; } } } return best;
+}
+/** depth and ms are limits; noise is how far a move may fall short of the best and still be picked. */
+function think({ fen, variant, line = [], depth = 20, ms = 1000, noise = 0 }) {
+  let pos = parse(fen, variant); past = new Map(); const note = p => { const k = key(p); past.set(k, (past.get(k) ?? 0) + 1); }; note(pos); for (const u of line) { const m = fromUci(pos, u); if (!m) break; pos = play(pos, m); note(pos); } nodes = 0; killers = []; stop = performance.now() + ms; let list = moves(pos), scores = null, done = 0; if (!list.length) return { uci: null };
+  try { for (let d = 1; d <= depth; d++) { const s = []; let a = -MATE; for (const m of order(pos, list, 0, scores?.[0]?.m)) { const q = play(pos, m), again = past.get(key(q)); let v = again ? 0 : noise || !s.length ? -search(q, d - 1, -MATE, MATE, 1) : -search(q, d - 1, -a - 1, -a, 1); if (!again && !noise && s.length && v > a) v = -search(q, d - 1, -MATE, -a, 1); s.push({ m, v }); if (v > a) a = v; } s.sort((x, y) => y.v - x.v); scores = s; done = d; if (Math.abs(s[0].v) > MATE - 200 || (list.length === 1 && d > 1)) break; } } catch (e) { if (e !== OUT) throw e; }
+  scores ??= [{ m: list[0], v: 0 }]; let pick = scores[0]; if (noise) { const r = scores.map(x => ({ ...x, r: x.v + (Math.random() + Math.random() - 1) * noise })).sort((x, y) => y.r - x.r); pick = r[0]; } const v = scores[0].v, w = scores[1]?.v, tell = v => Math.abs(v) > MATE - 200 ? { mate: Math.sign(v) * Math.ceil((MATE - Math.abs(v)) / 2) } : { cp: v }; return { uci: toUci(pick.m, pos), best: toUci(scores[0].m, pos), depth: done, nodes, ...(w !== undefined && { second: tell(w) }), ...tell(v) };
+}
+onmessage = e => { const { id, ...q } = e.data; try { postMessage({ id, ...think(q) }); } catch (err) { postMessage({ id, uci: null, error: String(err) }); } };

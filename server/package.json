@@ -1,0 +1,9 @@
+{
+  "name": "sam-joshua-chess-server",
+  "private": true,
+  "type": "module",
+  "description": "Referees the friend games on Sam Joshua's website.",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node index.mjs", "test": "node --test" },
+  "dependencies": { "jose": "^6.0.0", "ws": "^8.18.0" }
+}
