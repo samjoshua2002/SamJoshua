@@ -18,6 +18,8 @@ The site opens at http://localhost:5180. `npm run build` writes the finished sit
 - `src/ending.js` is the board at the end of the page.
 - `src/play/` is the chess game: rules, computer player, puzzles, review, stats.
 - `server/` is optional: games between friends, the live lobby and accounts. The site hides those parts until `VITE_PLAY_SERVER` and `VITE_SIGN_IN` are set.
+- `server/keycloak/google.sh` turns on signing in with Google. It needs a client ID and secret from your own Google Cloud account, kept in `server/keycloak/local/google.env` (never committed). Build the site with `VITE_GOOGLE=1` to show the button.
+- `src/theme.js` switches between the themes and `src/mono.css` holds the black and white one. Every theme shares the camera paths in `src/flight.js`: one each for desktop, tablet and phone.
 - `tools/` holds the tests and the scripts that made the pictures.
 
 ## Tests

@@ -1,26 +1,32 @@
 // The end of the page is the near edge of a chessboard. A board has eight files and "Your move" has eight letters, so the words
 // stand where a board prints a to h. The eight pawns above them are yours: push one and a game against the computer starts with that move.
-const WORD = [...'Yourmove'], ROW = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'], f = n => +n.toFixed(2);
-// how the board lies, in thousandths of the page's width: the files that are shown, where they run together, and how fast they do
-const WIDE = { name: 'wide', files: [0, 1, 2, 3, 4, 5, 6, 7], vx: 850, vy: 294, k: .15, pawn: 108, far: .25 }, TALL = { name: 'tall', files: [2, 3, 4, 5], vx: 640, vy: 730, k: .2, pawn: 226, far: .48 };
-const RANKS = 7, LIGHT = '#eb9c50', DARK = '#b85a22';
-function board({ name, files, vx, vy, k, pawn, far }) {
-  const w = 1000 / files.length, s = t => 1 / (1 + k * t), x = (i, t) => vx + (i * w - vx) * s(t), up = t => vy * (1 - s(t)), D = up(RANKS), p = (i, t) => `${f(x(i, t))} ${f(D - up(t))}`, quad = (a, b, t, u) => `M${p(a, t)}L${p(b, t)}L${p(b, u)}L${p(a, u)}Z`; let dark = '';
-  files.forEach((file, i) => { for (let r = 0; r < RANKS; r++) if ((file + r) % 2) dark += quad(i, i + 1, r, r + 1); });
-  const stand = (kind, i, t, z) => `<use href="#s-${kind}" transform="translate(${f(x(i + .5, t))} ${f(D - up(t))}) scale(${f(z * 100) / 100})"/>`, aim = (i, t) => `<ellipse cx="${f(x(i + .5, t))}" cy="${f(D - up(t))}" rx="${f(w * s(t) * .15)}" ry="${f((up(t + .5) - up(t - .5)) * .17)}"/>`;
-  return `<div class="field ${name}" style="aspect-ratio:1000/${f(D)}"><svg viewBox="0 0 1000 ${f(D)}" aria-hidden="true"><rect x="-3" y="-.5" width="1006" height="${f(D + 1)}" fill="#cf7030"/><path fill="${LIGHT}" d="${quad(0, files.length, 0, RANKS)}"/><path fill="${DARK}" d="${dark}"/>
-    <g fill="#5c2a10">${files.map((n, i) => stand(ROW[n], i, RANKS - .5, far)).join('')}</g><g fill="#7d3a16">${files.map((_, i) => stand('pawn', i, RANKS - 1.5, far * 1.08)).join('')}</g><g class="aims">${files.map((n, i) => `<g data-f="${n}">${aim(i, 1.5)}${aim(i, 2.5)}</g>`).join('')}</g></svg>
-    ${files.map((n, i) => { const q = s(2.5) / s(.5), c = v => f(v / 10) + 'cqw'; return `<button class="push" data-f="${n}" aria-label="Start a game with ${'abcdefgh'[n]}4" style="--i:${i};left:${f(x(i + .5, .5) / 10)}%;bottom:${c(up(.5) - pawn * .05)};height:${c(pawn)};--x:${c(x(i + .5, 2.5) - x(i + .5, .5))};--y:${c(up(.5) - up(2.5))};--z:${f(q)}"><img src="/pieces/pawn-ivory.webp" width="509" height="660" alt="" decoding="async"></button>`; }).join('')}</div>`;
+// The board is a picture taken inside the theme's own 3D room by tools/shoot.js, and there are two more, cropped, for each pawn: the squares it can go to, glowing, and the pawn when it has been pushed.
+import { skin } from './theme.js';
+const WORD = [...'Yourmove'], FILES = [...'abcdefgh'], f = n => +n.toFixed(2);
+// how the camera stands, in thousandths of the page's width: where the files run together, how fast they do, and the picture's height. The same numbers are in tools/shoot.js and tools/ending.mjs.
+const WIDE = { name: 'wide', vx: 850, vy: 215, k: .15, high: 620 }, TALL = { name: 'tall', vx: 640, vy: 470, k: .2, high: 1800 };
+function board({ name, vx, vy, k, high }) {
+  const s = t => 1 / (1 + k * t), x = (i, t) => vx + (i * 125 - vx) * s(t), up = t => vy * (1 - s(t)), c = v => f(v / 10) + 'cqw', q = t => 125 * s(t);
+  // the part of the picture that a pushed pawn changes
+  const part = i => { const l = Math.max(0, Math.min(x(i + .5, -.2), x(i + .5, 2.5)) - q(-.2) * .62), r = Math.min(1000, Math.max(x(i + .5, -.2), x(i + .5, 2.5)) + q(-.2) * .62); return `left:${c(l)};width:${c(r - l)};height:${c(up(2.5) + q(2.5) * 1.5)}`; };
+  // and the part that catches the light when its two squares glow
+  const lit = i => { const l = Math.max(0, Math.min(x(i - 1.3, .3), x(i - 1.3, 4))), r = Math.min(1000, Math.max(x(i + 2.3, .3), x(i + 2.3, 4))); return `left:${c(l)};width:${c(r - l)};height:${c(up(4) + q(4) * 1.3)};--l:${l ? 14 : 0}%;--r:${r < 1000 ? 14 : 0}%`; };
+  return `<div class="field ${name}" style="height:${c(vy + 6)}"><img class="plate" src="${skin(`/ending/colour-${name}.webp`)}" width="1000" height="${high}" alt="" loading="lazy" decoding="async">${FILES.map((n, i) => `<img class="after" data-src="/ending/colour-${name}-${i}.webp" style="${part(i)}" alt="">`).join('')}
+    ${FILES.map((n, i) => `<img class="glow" data-src="/ending/colour-${name}-g${i}.webp" style="${lit(i)}" alt="">`).join('')}
+    ${FILES.map((n, i) => `<button class="push" data-f="${i}" aria-label="Start a game with ${n}4" style="left:${c(x(i + .5, .5))};bottom:${c(up(.5) - q(.5) * .32)};width:${c(q(.5) * .86)};height:${c(q(.5) * 1.42)}"></button>`).join('')}</div>`;
 }
-export const ending = () => `<div class="edge">${board(WIDE)}${board(TALL)}<h2 aria-label="Your move">${WORD.map((c, i) => `<span aria-hidden="true" data-c="${c}">${c}</span>`).join('')}</h2></div>`;
+export const ending = () => `<div class="edge">${board(WIDE)}${board(TALL)}<h2 aria-label="Your move">${WORD.map(c => `<span aria-hidden="true" data-c="${c}">${c}</span>`).join('')}</h2></div>`;
 
 /** `start(from, move)` opens the game from that pawn with the move already made. */
 export function pushes(el, { sound, still, start }) {
-  const pawns = [...el.querySelectorAll('.push')], point = n => { for (const g of el.querySelectorAll('.aims g')) g.classList.toggle('on', g.dataset.f === n); }; let busy = false;
-  for (const b of pawns) {
-    const n = b.dataset.f; b.onpointerenter = e => { if (e.pointerType === 'mouse' && !busy) point(n); }; b.onpointerleave = () => { if (document.activeElement !== b) point(null); }; b.onfocus = () => { if (b.matches(':focus-visible')) point(n); }; b.onblur = () => point(null);
-    b.onclick = () => { if (busy) return; busy = true; point(null); b.classList.add('gone'); sound.play('down', .9, 1, still ? 0 : .42); setTimeout(() => start(b, `${'abcdefgh'[n]}2${'abcdefgh'[n]}4`), still ? 0 : 520); setTimeout(() => { busy = false; b.classList.remove('gone'); }, 2200); };
+  let busy = false; const ready = m => { const u = skin(m.dataset.src); if (m.getAttribute('src') !== u) m.src = u; return m.decode().catch(() => {}); };
+  for (const field of el.querySelectorAll('.field')) {
+    const glows = [...field.querySelectorAll('.glow')], after = [...field.querySelectorAll('.after')]; let aim = -1; const show = () => glows.forEach((g, i) => g.classList.toggle('on', i === aim)), point = n => { aim = n; if (n < 0) show(); else ready(glows[n]).then(show); };
+    for (const b of field.querySelectorAll('.push')) {
+      const n = +b.dataset.f; b.onpointerenter = e => { ready(after[n]); if (e.pointerType === 'mouse' && !busy) point(n); }; b.onpointerleave = () => { if (document.activeElement !== b) point(-1); }; b.onfocus = () => { ready(after[n]); if (b.matches(':focus-visible')) point(n); }; b.onblur = () => point(-1);
+      b.onclick = async () => { if (busy) return; busy = true; point(-1); await Promise.race([ready(after[n]), new Promise(r => setTimeout(r, 700))]); after[n].classList.add('on'); sound.play('down', .9, 1, still ? 0 : .12); setTimeout(() => start(b, `${FILES[n]}2${FILES[n]}4`), still ? 0 : 560); setTimeout(() => { busy = false; after[n].classList.remove('on'); }, 2200); };
+    }
   }
-  if (still) return; el.classList.add('wait'); // the pawns are set down one after the other, the first time the board is seen
-  new IntersectionObserver((es, o) => { if (!es[0].isIntersecting) return; o.disconnect(); el.classList.remove('wait'); pawns.filter(p => p.offsetParent).forEach((_, i) => sound.play('down', .45, 1, .34 + i * .11)); }, { threshold: .45 }).observe(el);
+  if (still) return; el.classList.add('wait'); // the lamp over the board comes on the first time it is seen
+  new IntersectionObserver((es, o) => { if (!es[0].isIntersecting) return; o.disconnect(); el.classList.remove('wait'); setTimeout(() => el.querySelectorAll('.glow').forEach(g => { if (g.offsetParent) ready(g); }), 1200); }, { threshold: .3 }).observe(el);
 }

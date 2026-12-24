@@ -1,0 +1,46 @@
+/* The second theme: black, white and real wood, with one primary colour. The pieces are photographed in white lacquer, polished black and boxwood.
+   The greys of single colours come from vite.config.js; this file holds what is designed differently. */
+[data-theme=mono] {
+  --base: #f1f1f1; --lamp: #ffb04d;
+  --lamp-sky: #fff; --lamp-low: #d4d4d4; --lamp-ground: #c4c4c4; --lamp-sun: #fff; --lamp-near: #8b8b8b;
+  --paper-sky: #fff; --paper-low: #dedede; --paper-ground: #e6e6e6;
+  --bronze-sky: #333; --bronze-low: #121212; --bronze-ground: #0c0c0c; --pond-sky: #fff; --pond-low: #cfcfcf; --pond-near: #8d8d8d; --pond-ground: #0f0f0f;
+  --night-sky: #2b2b2b; --night-low: #0b0b0b; --night-ground: #000;
+  --wall0: #1c1c1c; --wall1: #484848; --wall2: #7d7d7d; --wall3: #b4b4b4; --wall4: #f2f2f2; --wall5: #dcdcdc;
+  
+ 
+}
+[data-theme=mono] .decor { display: none; }
+[data-theme=mono] .piece { filter: drop-shadow(0 12px 12px rgba(0, 0, 0, .3)); }
+[data-theme=mono] :is(#skills > .wrap > h2, #projects .head) { color: #0b0b0b; }
+[data-theme=mono] header, [data-theme=mono] #music { background: #121212; }
+
+/* the panels: white ones carry the shade themselves, black ones carry a white picture */
+[data-theme=mono] :is(.paper, .lamp2) { --ground: #fff; } [data-theme=mono] :is(.night, .pond) { --ground: #000; } [data-theme=mono] .bronze { --ground: #0c0c0c; } [data-theme=mono] .lamp { --ground: #1b1b1b; }
+[data-theme=mono] .panel.on-light { box-shadow: 0 30px 60px -34px rgba(0, 0, 0, .35); }
+[data-theme=mono] .safe .art, [data-theme=mono] .file .art { --pond-sky: #3a3a3a; --pond-low: #0d0d0d; --pond-ground: #0a0a0a; }
+[data-theme=mono] #work { background: linear-gradient(#f1f1f1, #fff 30%, #dcdcdc); }
+[data-theme=mono] .poster.lamp { --ground: var(--lamp); color: #0b0b0b; }
+[data-theme=mono] #contact h2 { background: linear-gradient(#262626, #050505 70%); }
+
+/* words stand straight on the picture, as in the other theme; the camera darkens the corner behind them */
+[data-theme=mono] :is(.title, .words, .say) { color: #fff; } [data-theme=mono] .say { text-shadow: 0 0 44px rgba(0, 0, 0, .85); }
+[data-theme=mono] .g-hints, [data-theme=mono] .g-hints kbd { color: #f4f4f4; } [data-theme=mono] .ink :is(.g-hints, .g-hints kbd) { color: #0b0b0b; }
+
+[data-theme=mono] .links a:hover, [data-theme=mono] .links button:hover, [data-theme=mono] .play:hover { background: #d2d2d2; color: #0b0b0b; } [data-theme=mono] .on-light .links :first-child:hover { background: #3c3c3c; color: #fff; }
+
+/* the end of the page */
+[data-theme=mono] #contact { background: #0d0d0d !important; }
+
+/* the board and the game: last move, check and results have to read without colour */
+[data-theme=mono] .board { background: repeating-conic-gradient(#6d6d6d 0 25%, #ececec 0 50%) 0 0 / 25% 25%; }
+[data-theme=mono] .last { background: rgba(255, 176, 77, .62); } [data-theme=mono] .marks .pick { background: rgba(255, 150, 30, .8); }
+[data-theme=mono] .check { background: radial-gradient(circle, #000 20%, rgba(0, 0, 0, .25) 72%); }
+[data-theme=mono] .on-deep { color: #f4f4f4; } [data-theme=mono] .on-pale { color: #4a4a4a; }
+[data-theme=mono] #play { --deep: #0c0c0c; --up: #212121; --line: #3d3d3d; } [data-theme=mono] .mine-of { --won: #ffb04d; --drawn: #fff; --lost: #5a5a5a; }
+[data-theme=mono] .sheet-of { box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .5); }
+[data-theme=mono] .card.lamp { --tone: #ffb04d; } [data-theme=mono] .card.paper { --tone: #fff; } [data-theme=mono] .card.pond { --tone: #2b2b2b; } [data-theme=mono] .card.bronze { --tone: #1a1a1a; } [data-theme=mono] .card.night { --tone: #000; }
+[data-theme=mono] #play .main:hover { background: #d2d2d2; }
+[data-theme=mono] .streak { background: #ffb04d; } [data-theme=mono] .weeks i { background: #ffcb8b; } [data-theme=mono] .weeks .s1 { background: #a0a0a0; } [data-theme=mono] .weeks .s2 { background: #5a5a5a; } [data-theme=mono] .weeks .s3 { background: #000; } [data-theme=mono] .weeks .yet { background: none; }
+@media (max-aspect-ratio: 9/10) { [data-theme=mono] header { background: none; } [data-theme=mono] :is(.name, .tools) { background: #121212; } [data-theme=mono] nav { box-shadow: 0 0 0 4px #121212, 0 14px 34px rgba(0, 0, 0, .4); } [data-theme=mono] nav a:nth-child(n) { background: #f2f2f2; color: #0b0b0b; } [data-theme=mono] nav a:nth-child(even) { background: #3a3a3a; color: #fff; } }
+@media (max-width: 760px) { [data-theme=mono] .words { max-width: none; } }

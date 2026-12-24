@@ -1,7 +1,8 @@
 // A chess board you can play on with a mouse, a finger, the keyboard or a game controller. It knows the rules through rules.js and nothing about who is playing.
+import { skin } from '../theme.js';
 import { P, N, B, R, Q, K, LETTERS, name, moves, inCheck, san } from './rules.js';
 const WORDS = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], file = s => s & 7, rank = s => s >> 3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)); let count = 0;
-export const pieceUrl = p => `/pieces/flat/${p > 0 ? 'w' : 'b'}${LETTERS[Math.abs(p)]}.svg`;
+export const pieceUrl = p => skin(`/pieces/flat/${p > 0 ? 'w' : 'b'}${LETTERS[Math.abs(p)]}.svg`);
 
 /** Squares a piece could reach if everything else might move first: where a premove may go. */
 export function dream(pos, s, me) {
@@ -23,7 +24,7 @@ export function makeBoard(host, opts = {}) {
   function draw() {
     const m = [], add = (s, c) => { if (s < 0) return; const [x, y] = xy(s); m.push(`<b class="${c}" style="left:${x * 12.5}%;top:${y * 12.5}%"></b>`); }; if (st.last) { add(st.last[0], 'last'); add(st.last[1], 'last'); } if (st.pos && inCheck(st.pos)) add(st.pos.kings[st.pos.turn > 0 ? 0 : 1], 'check'); if (st.pre) { add(st.pre.from, 'pre'); add(st.pre.to, 'pre'); }
     if (st.pick >= 0) add(st.pick, 'pick'); for (const s of st.goals) add(s, `goal${st.pos.b[s] ? ' take' : ''}${myTurn() ? '' : ' maybe'}`); if (st.drag?.over >= 0 && st.goals.includes(st.drag.over)) add(st.drag.over, 'over'); if (st.lit) add(st.cur, 'cursor'); marks.innerHTML = m.join('');
-    arrows.innerHTML = [...st.arrows.map(a => [...a, 'h']), ...st.own.map(a => [...a, 'g'])].map(([a, b, k]) => { const [x, y] = xy(a), [u, v] = xy(b), d = Math.hypot(u - x, v - y), c = k === 'h' ? '#1f5a50' : '#fff3df'; return d ? `<path d="M${x + .5} ${y + .5}L${u + .5 - (u - x) / d * .28} ${v + .5 - (v - y) / d * .28}" stroke="${c}" marker-end="url(#${id}${k})"/>` : `<circle cx="${x + .5}" cy="${y + .5}" r=".42" stroke="${c}" stroke-width=".08"/>`; }).join('');
+    arrows.innerHTML = [...st.arrows.map(a => [...a, 'h']), ...st.own.map(a => [...a, 'g'])].map(([a, b, k]) => { const [x, y] = xy(a), [u, v] = xy(b), d = Math.hypot(u - x, v - y), c = k === 'h' ? 'var(--c1f5a50,#1f5a50)' : 'var(--cfff3df,#fff3df)'; return d ? `<path d="M${x + .5} ${y + .5}L${u + .5 - (u - x) / d * .28} ${v + .5 - (v - y) / d * .28}" style="stroke:${c}" marker-end="url(#${id}${k})"/>` : `<circle cx="${x + .5}" cy="${y + .5}" r=".42" style="stroke:${c}" stroke-width=".08"/>`; }).join('');
     seal.hidden = !st.badge; if (st.badge) { const [x, y] = xy(st.badge.s); seal.style.left = Math.min(95.4, (x + 1) * 12.5 - 1) + '%'; seal.style.top = Math.max(-1.6, y * 12.5 - 3.4) + '%'; if (seal.was !== st.badge.html) seal.innerHTML = seal.was = st.badge.html; }
     el.classList.toggle('grab', st.side !== 0);
   }
