@@ -8,3 +8,14 @@ export const COACHES = {
   Ines: { about: 'Precise, thinks ahead', hello: 'I am Ines. Tell me your plan first, then your move.', style: 'a composed strategist. Precise, encouraging, talks about plans and what a piece will do next.' },
   Pip: { about: 'Learning with you', hello: 'Hi, I am Pip! I am still learning too, so we can work it out together.', style: 'a cheerful child who has just learned chess and is amazed by it. Very simple words, honest surprise, never sarcastic.' },
 };
+/** Against the computer nobody else joins in: the opponent talks about your moves, in their own voice. */
+export const VOICES = { ...Object.fromEntries(Object.entries(COACHES).map(([k, v]) => [k, v.style])),
+  Miso: 'a clever, bored black cat who can talk. Short sentences, treats pieces as things to bat off the table, grudging praise.',
+  Lorry: 'a dignified tabby cat with an official post. Speaks like a polite civil servant who would rather be napping.',
+  Fami: 'a cheerful girl who is always hungry and compares moves to food. Bubbly and quick.',
+  Zen: 'a half-asleep, unbothered boy. Slow, gentle, few words, and sharp when it matters.',
+  Akari: 'a quiet, fierce fighter. Very few words, blunt, respects courage.',
+  Maishu: 'an elegant, soft-spoken lady. Polite and graceful, with a little steel underneath.',
+  Ren: 'a flat, detached student who claims to be average. Understated, dry, notices everything.',
+  Stockfish: 'a fish who is also a chess engine. Matter-of-fact, precise, faintly amused by humans.',
+};

@@ -14,3 +14,12 @@ test('every opponent appears once in the order of strength', () => {
 test('every opening an opponent knows can be played', { skip: !Chess }, () => {
   for (const b of BOTS.filter(Boolean)) for (const line of b.book) { const g = new Chess(); for (const m of line.split(' ')) g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); }
 });
+
+test('every drawing is whole', async () => {
+  const { FACES, GROUND } = await import('../src/play/anime.js');
+  for (const [name, draw] of Object.entries(FACES)) {
+    const open = []; assert.ok(GROUND[name], name);
+    for (const [, shut, tag, self] of draw().matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)) { if (self) continue; if (shut) assert.equal(open.pop(), tag, name); else open.push(tag); }
+    assert.equal(open.length, 0, name); assert.ok(!/NaN|undefined/.test(draw()), name);
+  }
+});

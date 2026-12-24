@@ -3,7 +3,7 @@
 import { Match } from '../src/play/match.js';
 import { VARIANTS, fromUci, play, san, inCheck, moves, name } from '../src/play/rules.js';
 import { openingOf } from '../src/play/openings.js';
-import { COACHES } from '../src/play/coaches.js';
+import { VOICES } from '../src/play/coaches.js';
 
 const PIECE = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], WORTH = [0, 1, 3, 3, 5, 9, 0];
 const KIND = { brilliant: 'brilliant: it gives up material and still comes out ahead', great: 'great: the only move that keeps everything', best: 'the best move on the board', excellent: 'excellent, almost as good as the best', good: 'good enough, but not the strongest', book: 'a known opening move', inaccuracy: 'slightly inaccurate', mistake: 'a mistake', miss: 'a missed chance', blunder: 'a serious blunder' };
@@ -18,7 +18,7 @@ function hits(pos, m) { if (m.rook >= 0 || inCheck(pos)) return []; const p = Ma
 const standing = (e, me) => { if (Number.isInteger(e?.mate)) return e.mate * me > 0 ? 'the player can force checkmate' : 'the opponent can force checkmate'; if (!Number.isFinite(e?.cp)) return null; const v = Math.max(-2000, Math.min(2000, e.cp)) * me, a = Math.abs(v); return a < 40 ? 'the game is level' : `${v > 0 ? 'the player' : 'the opponent'} is ${a < 110 ? 'slightly better' : a < 280 ? 'clearly better' : 'winning'}`; };
 /** Checks what was sent and lists the facts of the move, or returns null when anything is off. */
 export function facts(d) {
-  if (!d || typeof d !== 'object' || !Object.hasOwn(COACHES, d.coach) || !Object.hasOwn(KIND, d.kind) || !Object.hasOwn(VARIANTS, d.variant) || !Array.isArray(d.line) || !d.line.length || d.line.length > 500) return null;
+  if (!d || typeof d !== 'object' || !Object.hasOwn(VOICES, d.coach) || !Object.hasOwn(KIND, d.kind) || !Object.hasOwn(VARIANTS, d.variant) || !Array.isArray(d.line) || !d.line.length || d.line.length > 500) return null;
   if (d.fen !== undefined && (typeof d.fen !== 'string' || d.fen.length > 100)) return null;
   try {
     const g = new Match({ variant: d.variant, fen: d.variant === 'chess960' ? d.fen : undefined }); for (const u of d.line) if (!g.move(u)) return null;
@@ -32,7 +32,7 @@ export function facts(d) {
   } catch { return null; }
 }
 /** The messages for the model. */
-export const brief = (coach, f) => [{ role: 'system', content: `You are ${coach}, a chess coach sitting next to the player. You are ${COACHES[coach].style}
+export const brief = (coach, f, rival = false) => [{ role: 'system', content: `${rival ? `You are ${coach}, playing chess against the player and talking to them across the board. In the facts, "the opponent" is you: say "I" and "my" for that side. You are fair and honest about their moves.` : `You are ${coach}, a chess coach sitting next to the player.`} You are ${VOICES[coach]}
 Say one short sentence about the move, 16 words at most, written to the player as "you".
 Use only the facts given. Never add a move, square, threat or evaluation that is not in them. Never use the words pin, fork or skewer unless a fact does. Say why the move is good or bad when the facts show it.
 Name pieces and squares in words ("knight to f3"), never in notation like Nf3. No numbers for evaluation, no lists, no emoji, no quotation marks, no greeting. Do not open with the same stock praise each time.` }, { role: 'user', content: f.join('\n') }];

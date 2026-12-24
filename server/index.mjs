@@ -140,8 +140,8 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
         if (path === '/me/puzzles' && q.method === 'PUT') { const d = await read(q), n = k => Math.max(0, Math.min(1e6, Math.floor(+d[k]) || 0)); sql.solve.run(JSON.stringify({ solved: n('solved'), tried: n('tried'), run: n('run'), best: n('best') }), me.id); return say(200, { ok: true }); }
       }
       if (path === '/coach' && q.method === 'POST') {
-        if (!write) return say(404, { error: 'gone' }); const d = await read(q, 6000), f = facts(d); if (!f) return say(400, { error: 'bad' }); const k = d.coach + f.join('|'), had = said.get(k); if (had) return say(200, { text: had });
-        if (!bump('c' + address(q), LIMIT.told, HOUR) || !bump('coach', LIMIT.toldAll, DAY)) return say(429, { error: 'busy' }); let text; try { text = await write(brief(d.coach, f)); } catch (e) { log('The coach could not answer:', e.message); return say(502, { error: 'quiet' }); } if (said.size > 2000) said.delete(said.keys().next().value); said.set(k, text); return say(200, { text });
+        if (!write) return say(404, { error: 'gone' }); const d = await read(q, 6000), f = facts(d); if (!f) return say(400, { error: 'bad' }); const rival = d.rival === true, k = d.coach + (rival ? '!' : '') + f.join('|'), had = said.get(k); if (had) return say(200, { text: had });
+        if (!bump('c' + address(q), LIMIT.told, HOUR) || !bump('coach', LIMIT.toldAll, DAY)) return say(429, { error: 'busy' }); let text; try { text = await write(brief(d.coach, f, rival)); } catch (e) { log('The coach could not answer:', e.message); return say(502, { error: 'quiet' }); } if (said.size > 2000) said.delete(said.keys().next().value); said.set(k, text); return say(200, { text });
       }
       say(404, { error: 'gone' });
     } catch (e) { if (!r.headersSent) say(e instanceof SyntaxError || ['long', 'odd'].includes(e.message) ? 400 : 500, { error: 'bad' }); }

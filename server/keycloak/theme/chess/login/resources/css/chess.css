@@ -41,3 +41,5 @@ ul { list-style: none; margin: 0; padding: 0; }
 @media (max-aspect-ratio: 9/10) and (min-width: 600px) { body, body[data-page-id=login-register] { --pic: 50svh; } }
 @media (max-height: 760px) and (min-aspect-ratio: 9/10) { .pf-v5-c-login { padding-top: 72px; padding-bottom: 24px; } h1 { font-size: 40px; margin-bottom: 18px; } form { gap: 14px; } }
 @media (prefers-reduced-motion: reduce) { body::before, main { animation: none; } }
+/* a message from the service has no box of its own and keeps clear of the fields */
+.pf-v5-c-alert.pf-m-inline { border: 0; background: none; padding: 0; margin: 0 0 18px; box-shadow: none; order: -1; } .pf-v5-c-login__main-body:has(> .pf-v5-c-alert) { display: flex; flex-direction: column; }
