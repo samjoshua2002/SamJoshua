@@ -9,4 +9,9 @@ const greys = () => ({
     return { code: `${out}\n[data-theme=mono] { ${[...seen].map(([n, v]) => `${n}: ${v};`).join(' ')} }`, map: null };
   },
 });
-export default { plugins: [greys()] };
+/** Keeps every hover style to devices that can hover. On a touch screen it would stay on after the tap. */
+const hovers = { postcssPlugin: 'hovers', Rule(rule, { AtRule }) {
+  if (!rule.selector.includes(':hover') || rule.parent.params === '(hover: hover)') return; const all = rule.selectors, hover = all.filter(s => s.includes(':hover')), rest = all.filter(s => !s.includes(':hover'));
+  const at = new AtRule({ name: 'media', params: '(hover: hover)' }); at.append(rule.clone({ selectors: hover })); rule.after(at); if (rest.length) rule.selectors = rest; else rule.remove();
+} };
+export default { plugins: [greys()], css: { postcss: { plugins: [hovers] } } };

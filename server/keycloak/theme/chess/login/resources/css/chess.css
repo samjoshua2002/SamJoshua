@@ -1,24 +1,42 @@
-/* The sign-in page, in the same evening as the game it leads to. It replaces Keycloak's own styles completely. */
+/* The sign-in pages: the same night room as the website, with the form set straight on the picture. It replaces Keycloak's own styles completely.
+   The two pictures come from the site's 3D room (still() in tools/shoot.js). */
 @font-face { font-family: 'Mona Sans'; src: url(../font/mona-sans.woff2) format('woff2'); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
-:root { --ink: #23140a; --text: #fff3df; --deep: #24120a; --up: #3a1f10; --lamp: #ffc27a; --m: clamp(16px, 2.6vw, 48px); }
-* { box-sizing: border-box; } html { height: 100%; -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100%; background: #a14b19; color: var(--text); font: 480 17px/1.4 'Mona Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-body::before { content: ''; position: fixed; inset: 0 0 38% 0; background: url(../img/evening.svg) 50% 100% / 100% 100%; } body::after { content: ''; position: fixed; right: 7%; bottom: 36.6%; height: 47vh; width: 40vh; background: url(../img/knight.webp) 100% 100% / contain no-repeat; }
-.pf-v5-c-login { position: relative; z-index: 1; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 20px var(--m); }
-.pf-v5-c-login__container { width: min(430px, 100%); } header { display: none; }
-main { background: var(--deep); border-radius: 26px; padding: clamp(22px, 2.6vw, 34px); }
-h1 { font-size: clamp(32px, 3.2vw, 44px); font-weight: 620; font-stretch: 112%; letter-spacing: -.045em; line-height: 1; margin: 0 0 22px; }
-form { display: grid; gap: 15px; margin: 0; } .subtitle { display: none; } .pf-v5-c-form__label-required { display: none; }
-label, .pf-v5-c-form__label-text { font-weight: 600; } .pf-v5-c-form__group-label { margin-bottom: 6px; }
-.pf-v5-c-input-group { display: flex; gap: 7px; } .pf-m-fill { flex: 1; min-width: 0; } .pf-v5-c-form-control { display: block; position: relative; }
-input:not([type=checkbox], [type=submit], [type=hidden]) { width: 100%; font: inherit; font-weight: 560; color: var(--ink); background: #fff3df; border: 0; border-radius: 13px; padding: 11px 15px; } input:-webkit-autofill { -webkit-box-shadow: 0 0 0 99px #fff3df inset; -webkit-text-fill-color: var(--ink); }
-.pf-v5-c-form-control__utilities, .pf-v5-c-alert__icon { display: none; } .pf-m-error > input { box-shadow: 0 0 0 3px #ff9d6b; }
-.pf-v5-c-button { font: inherit; cursor: pointer; border: 0; text-decoration: none; text-align: center; } .pf-m-control { height: 100%; min-width: 68px; padding: 0 14px; border-radius: 13px; background: var(--up); color: var(--text); font-weight: 600; } .pf-m-control i { font-style: normal; } .fa-eye::before { content: 'Show'; } .fa-eye-slash::before { content: 'Hide'; } .pf-m-control:hover { background: #5d3519; }
-.pf-m-primary { display: block; width: 100%; background: var(--lamp); color: var(--ink); font-size: 18px; font-weight: 620; padding: 13px; border-radius: 99px; margin-top: 3px; } .pf-m-primary:hover { background: #fff; } .pf-m-primary:disabled { opacity: .6; } .pf-m-secondary { display: block; padding: 11px; border-radius: 99px; background: var(--up); color: var(--text); }
-.pf-v5-c-check { display: flex; align-items: center; gap: 10px; margin-top: 12px; } .pf-v5-c-check label { font-weight: 520; } input[type=checkbox] { width: 21px; height: 21px; margin: 0; accent-color: var(--lamp); }
-.pf-v5-c-form__helper-text { margin-top: 6px; font-size: 15.5px; } .pf-v5-c-helper-text > :empty { display: none; } .kc-feedback-text, .pf-v5-c-helper-text .pf-m-error { color: #ffb48c; font-weight: 560; } .pf-v5-c-alert { background: var(--up); border-radius: 13px; padding: 12px 15px; margin-bottom: 15px; } .pf-v5-c-alert .kc-feedback-text { color: var(--text); }
-#kc-info, form > .pf-v5-c-login__main-footer-band { margin-top: 18px; } form > .pf-v5-c-login__main-footer-band { margin-top: 3px; } a { color: var(--lamp); font-weight: 600; text-underline-offset: 4px; } a:hover { color: #fff; }
-ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15.5px; } .pf-v5-u-hidden, [hidden], .pf-v5-u-display-none { display: none !important; }
-:focus-visible { outline: 3px solid #fff8ea; outline-offset: 3px; } @media (max-aspect-ratio: 9/10) { .pf-v5-c-login { align-items: flex-start; padding: 22vh 12px 24px; } body::after { height: 21vh; width: 20vh; right: 16px; bottom: auto; top: 1.6vh; } body::before { inset: 0 0 auto 0; height: 23vh; } .pf-v5-c-login__container { width: 100%; } }
-/* "Continue with Google", shown under the form once server/keycloak/google.sh has been run */
-#kc-social-providers { margin-top: 18px; } #kc-social-providers :is(h2, hr) { display: none; } #kc-social-providers ul { display: grid; gap: 9px; margin: 0; font-size: 17px; } #kc-social-providers a { display: flex; align-items: center; justify-content: center; gap: 11px; width: 100%; padding: 12px; border-radius: 99px; background: #fff; color: #1f1f1f; font-weight: 600; text-decoration: none; } #kc-social-providers a:hover { background: #ffe9cb; color: #1f1f1f; } #kc-social-providers svg, #kc-social-providers img { width: 20px; height: 20px; flex: none; }
+:root { --ink: #23140a; --text: #fff3df; --soft: #e2cdb0; --night: #100e0d; --lamp: #ffc27a; --field: rgba(20, 16, 13, .6); --edge: rgba(255, 236, 208, .22); --r: 10px; --m: clamp(20px, 6.4vw, 132px); color-scheme: dark; }
+* { box-sizing: border-box; } html { height: 100%; background: var(--night); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; min-height: 100%; color: var(--text); font: 480 17px/1.4 'Mona Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, var(--night) 4%, rgba(16, 14, 13, .9) 30%, rgba(16, 14, 13, 0) 62%), url(../img/room-wide.webp) 74% 60% / cover; animation: lights 1.6s cubic-bezier(.3, 0, .2, 1) both; }
+@keyframes lights { from { filter: brightness(.15); } } @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+.pf-v5-c-login { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 84px var(--m) 40px; } .pf-v5-c-login__container { width: min(380px, 100%); }
+header { position: absolute; top: 30px; left: var(--m); font-size: 18px; font-weight: 640; letter-spacing: -.02em; } main { animation: rise .8s .15s cubic-bezier(.2, .8, .2, 1) both; }
+h1 { font-size: clamp(40px, 3.9vw, 60px); font-weight: 600; font-stretch: 112%; letter-spacing: -.055em; line-height: .92; margin: 0 0 clamp(24px, 4vh, 38px) -.04em; white-space: nowrap; }
+form { display: grid; gap: 18px; margin: 0; } .subtitle, .pf-v5-c-form__label-required { display: none; }
+
+/* fields and buttons: one height, one corner, thin edges, the name of each field above it */
+.pf-v5-c-form__group-label { margin-bottom: 8px; font-size: 15px; font-weight: 580; line-height: 1.2; } .pf-v5-c-input-group { position: relative; } .pf-v5-c-form-control { display: block; }
+input:not([type=checkbox], [type=submit], [type=hidden]) { display: block; width: 100%; height: 46px; font: inherit; font-size: 16px; font-weight: 500; color: var(--text); background: var(--field); border: 1px solid var(--edge); border-radius: var(--r); padding: 0 14px; transition: border-color .15s, box-shadow .15s; } .pf-v5-c-input-group input:not([type=checkbox]) { padding-right: 68px !important; }
+input:not([type=checkbox], [type=submit]):hover { border-color: rgba(255, 236, 208, .4); } input:not([type=checkbox], [type=submit]):focus { outline: none; border-color: var(--lamp); box-shadow: 0 0 0 3px rgba(255, 194, 122, .28); } .pf-m-error > input { border-color: #ff9d6b !important; }
+input:-webkit-autofill { -webkit-text-fill-color: var(--text); -webkit-box-shadow: 0 0 0 99px #241d17 inset; caret-color: var(--text); } input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 3px rgba(255, 194, 122, .28), 0 0 0 99px #241d17 inset; }
+.pf-v5-c-form-control__utilities, .pf-v5-c-alert__icon { display: none; } .pf-v5-c-button { font: inherit; cursor: pointer; border: 0; text-decoration: none; text-align: center; }
+.pf-m-control { position: absolute; right: 4px; top: 4px; height: 38px; padding: 0 11px; border-radius: 7px; background: none; color: var(--soft); font-weight: 560; font-size: 14.5px; } .pf-m-control i { font-style: normal; } .fa-eye::before { content: 'Show'; } .fa-eye-slash::before { content: 'Hide'; } .pf-m-control:hover { color: #fff; }
+.pf-m-primary { display: block; width: 100%; height: 46px; background: var(--lamp); color: var(--ink); font-size: 16px; font-weight: 620; border-radius: var(--r); transition: background .15s; } .pf-m-primary:hover { background: #ffd39f; } .pf-m-primary:disabled { opacity: .6; } .pf-m-secondary { display: block; padding: 11px; border-radius: var(--r); border: 1px solid var(--edge); color: var(--text); }
+div.pf-v5-c-check { margin: 14px 0 2px; } label.pf-v5-c-check { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; cursor: pointer; } input[type=checkbox] { appearance: none; width: 18px; height: 18px; margin: 0; border-radius: 5px; border: 1px solid rgba(255, 236, 208, .5); background: var(--field) 50% 50% / 14px no-repeat; cursor: pointer; } input[type=checkbox]:checked { background-color: var(--lamp); border-color: var(--lamp); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2323140a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.2 8.4 3.2 3.2 6.4-7'/%3E%3C/svg%3E"); }
+
+/* what went wrong */
+.pf-v5-c-form__helper-text { font-size: 15.5px; } .pf-v5-c-helper-text > :empty { display: none; } .kc-feedback-text, .pf-v5-c-helper-text .pf-m-error { color: #ffb48c; font-weight: 560; } [id^=input-error-container] .pf-v5-c-form__helper-text { padding: 7px 0 0; } .pf-v5-c-alert { background: var(--field); border: 1px solid var(--edge); border-radius: var(--r); padding: 12px 14px; margin-bottom: 18px; } .pf-v5-c-alert .kc-feedback-text { color: var(--text); }
+ul { list-style: none; margin: 0; padding: 0; }
+
+/* Google, shown once server/keycloak/google.sh has been run, and the way to the other page */
+.kc-login-divider { display: flex; align-items: center; gap: 14px; margin: 18px 0; color: var(--soft); font-size: 14.5px; } .kc-login-divider::before, .kc-login-divider::after { content: ''; flex: 1; height: 1px; background: var(--edge); }
+#kc-social-providers a { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 46px; border-radius: var(--r); background: #fff; color: #1f1f1f; font-weight: 600; font-size: 16px; transition: background .2s; } #kc-social-providers a:hover { background: #ffe9cb; color: #1f1f1f; } #kc-social-providers :is(svg, img) { width: 19px; height: 19px; flex: none; }
+#kc-info, #kc-form-options { font-size: 15.5px; } #kc-info { margin-top: 24px; } form > .pf-v5-c-login__main-footer-band { margin-top: 0; } a { color: var(--lamp); font-weight: 600; text-underline-offset: 4px; } a:hover { color: #fff; }
+.pf-v5-u-hidden, [hidden], .pf-v5-u-display-none { display: none !important; } :focus-visible { outline: 3px solid #fff8ea; outline-offset: 3px; }
+
+/* phones and upright tablets: the picture on top, the form where the thumb is */
+@media (max-aspect-ratio: 9/10) {
+  body { --pic: 37svh; } body[data-page-id=login-register] { --pic: 32svh; } body::before { inset: 0 0 auto; height: calc(var(--pic) + 26px); background: linear-gradient(rgba(16, 14, 13, .25), rgba(16, 14, 13, 0) 30%, rgba(16, 14, 13, 0) 48%, var(--night) 96%), url(../img/room-tall.webp) 50% 100% / cover; position: absolute; }
+  .pf-v5-c-login { align-items: flex-start; justify-content: center; padding: calc(var(--pic) + 6px) 20px max(24px, env(safe-area-inset-bottom)); } .pf-v5-c-login__container { width: min(480px, 100%); } header { top: 20px; left: auto; right: 20px; }
+  h1 { font-size: min(10.6vw, 60px); margin-bottom: 20px; } :is(#kc-info, #kc-form-options) { text-align: center; }
+}
+@media (max-aspect-ratio: 9/10) and (min-width: 600px) { body, body[data-page-id=login-register] { --pic: 50svh; } }
+@media (max-height: 760px) and (min-aspect-ratio: 9/10) { .pf-v5-c-login { padding-top: 72px; padding-bottom: 24px; } h1 { font-size: 40px; margin-bottom: 18px; } form { gap: 14px; } }
+@media (prefers-reduced-motion: reduce) { body::before, main { animation: none; } }

@@ -9,6 +9,8 @@ const SIZE = { pawn: [509, 660], rook: [552, 740], knight: [618, 884], bishop: [
 /** A piece baked from the 3D set in the colours of the drawing it stands in. */
 const piece = (kind, paint, cls = '', grow = .1) => { const [w, h] = SIZE[kind]; return `<img class="piece ${cls}"${grow ? ` data-grow="${grow}"` : ''} src="${skin(`/pieces/${kind}-${paint}.webp`)}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`; };
 const copy = p => `<h3>${p.name}</h3><p class="lead">${p.text}</p>`, built = p => `<p class="built">Built with ${p.built}.</p>`;
+/** What a project does, point by point. Always open on wide screens; phones show it when asked. */
+const what = p => `<details class="what" open><summary>What it does</summary>${list(p.points)}${built(p)}</details>`;
 const say = (a, b, t) => `<p class="say" data-in="${a}" data-out="${b}">${t}</p>`;
 const panel = (cls, inside, id) => `<article class="panel ${cls}"${id ? ` id="${id}" tabindex="-1"` : ''}>${inside}</article>`;
 /** A live picture, drawn by fx.js. */
@@ -32,11 +34,11 @@ export const page = () => `${defs()}
     <div class="claim" data-in=".56" data-out="2"><h2>${'I build websites, and the machines that run them.'.split(' ').map(w => `<span>${w}</span>`).join(' ')}</h2><p class="lead">So far that includes three department websites at IIT Madras, an assistant that answers Instagram messages, and a server platform that repairs itself.</p></div></div></section>
 
   <section id="projects">${far(["queen", "ivory", 45, 80, -.34])}<div class="wrap"><div class="head"><h2 class="kinetic">Projects</h2><p class="lead">Tools, websites and servers I have built. Try the live ones, or read the code.</p></div><div class="bento">
-    ${panel('huefont on-light paper', `${art('paper', 17, { from: 470, x: 740, y: 330, r: 250, far: .7, near: .55 })}<div class="copy">${copy(P.huefont)}${list(P.huefont.points)}${built(P.huefont)}${links(P.huefont.links)}</div><div class="picture"><div class="ranks" aria-hidden="true"><div>${rank('umber')}</div><div class="hues">${rank('amber')}</div><i class="seam"></i></div></div>`)}
+    ${panel('huefont on-light paper', `${art('paper', 17, { from: 470, x: 740, y: 330, r: 250, far: .7, near: .55 })}<div class="copy">${copy(P.huefont)}${what(P.huefont)}${links(P.huefont.links)}</div><div class="picture"><div class="ranks" aria-hidden="true"><div>${rank('umber')}</div><div class="hues">${rank('amber')}</div><i class="seam"></i></div></div>`)}
     ${panel('grey pond', `${view(castle())}<div class="copy">${copy(P.safegrey)}${built(P.safegrey)}${links(P.safegrey.links)}</div>`, 'safegrey')}
-    ${panel('chat on-light paper', `${art('paper', 5, { x: 735, y: 300, r: 235, from: 470, far: .5, near: .42 })}<div class="copy">${copy(P.chatter)}${list(P.chatter.points)}${built(P.chatter)}${links(P.chatter.links)}</div>
+    ${panel('chat on-light paper', `${art('paper', 5, { x: 735, y: 300, r: 235, from: 470, far: .5, near: .42 })}<div class="copy">${copy(P.chatter)}${what(P.chatter)}${links(P.chatter.links)}</div>
       <div class="picture">${piece('pawn', 'amber', 'asks', .12)}${piece('queen', 'umber', 'answers', .12)}<figure class="talk"><p class="them">Hi! What does a wedding shoot cost?</p><p class="us">Here is our price list. Would you like a quote for your date?</p><p class="them">Yes please. You can call me on this number.</p><p class="us">Thank you. Someone from the team will call you today.</p><figcaption>Lead saved: phone number, quote request</figcaption></figure></div>`, 'chatter')}
-    ${panel('host night', `${live('towers')}<div class="copy">${copy(P.hosting)}${list(P.hosting.points)}${built(P.hosting)}${links(P.hosting.links)}</div>`, 'hosting')}
+    ${panel('host night', `${live('towers')}<div class="copy">${copy(P.hosting)}${what(P.hosting)}${links(P.hosting.links)}</div>`, 'hosting')}
     ${panel('puzzle on-light lamp2', `<div class="board-here"></div><div class="copy"><h3>Your turn</h3><p class="lead" role="status">Finding a puzzle.</p><p class="from"></p><p class="links"><button class="next">Another puzzle</button><button class="show">Show the move</button></p></div>`)}
     ${more.map(([n, d, u], i) => panel(`poster ${['lamp', 'on-light paper'][i]}`, `${live(['stems', 'shelf'][i])}<div class="copy"><h3><a href="${u}" target="_blank" rel="noopener">${n}</a></h3><p>${d}</p></div>`, n.toLowerCase().replace(' ', '-'))).join('')}
     ${panel('git bronze', `${live('squares')}<div class="copy"><h3>Everything else is on GitHub</h3>${links([['Open GitHub', contact.github]])}</div>`)}
@@ -55,6 +57,6 @@ export const page = () => `${defs()}
   <section id="mate" class="scene" style="--h:330"><div class="view"><div class="words" data-in=".5" data-out="2"><h2 class="turn">One move left</h2><p class="lead told">The king has nowhere to go. You finish it.</p><button class="play">Move the queen</button></div></div></section>
 
   <section id="contact"><div class="wrap"><p class="lead">If you have something to build, write to me. If you came to play, push a pawn.</p><p class="mail">${link([contact.email, 'mailto:' + contact.email])}</p>${links(contact.links).replace('</p>', '<button class="copy-it" data-text="' + contact.email + '">Copy the address</button></p>')}</div>${ending()}
-    <ul class="note" aria-label="Credits"><li>Game by Gioachino Greco, 1620</li><li>Computer player by <a href="/engine/README.txt">Stockfish</a></li><li>Puzzles from <a href="https://lichess.org/training" target="_blank" rel="noopener">Lichess</a></li><li>Music by HOYO-MiX, piano by <a href="/piano/LICENCE.txt">Alexander Holm</a></li></ul></section>
+    <ul class="note" aria-label="Credits"><li>Game by Gioachino Greco, 1620</li><li>Computer player by <a href="/engine/README.txt">Stockfish</a></li><li>Puzzles from <a href="https://lichess.org/training" target="_blank" rel="noopener">Lichess</a></li><li>Music by HOYO-MiX</li></ul></section>
 </main>
 <footer class="bar"><span class="score" aria-hidden="true"></span></footer>`;

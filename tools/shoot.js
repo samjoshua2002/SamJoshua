@@ -27,3 +27,14 @@ export async function shoot({ themes = ['colour', 'mono'], shapes = ['wide', 'ta
   }
   squares.forEach(m => stage.scene.remove(m)); [...lights, fill].forEach(l => stage.scene.remove(l)); stage.men.forEach(m => { m.visible = true; }); stage.photo = false; stage.garden.group.rotation.y = 0; film.u.uLens.value = 1; stage.studio = root.dataset.theme === 'mono'; window.dev.quality = window.dev.quality; root.classList.remove('playing'); return sent.length;
 }
+
+/** One picture of the room for the sign-in page, from any camera. men: which pieces stay, as [index in PIECES, x, z] in squares from the middle of the board. Gives back the picture as a blob. */
+export async function still({ P, L, fov = 30, w = 2000, h = 1250, men, focus, blur = .03, turn = 1.2, warm = 95, type = 'image/png' }) {
+  const { stage, film, renderer } = window.dev, root = document.documentElement, cam = stage.cam, canvas = renderer.domElement; root.classList.add('playing'); await sleep(60); const fill = new THREE.PointLight('#ffc48a', warm, 40, 1.4); fill.position.set(-7, 9, -3); stage.scene.add(fill);
+  stage.studio = false; stage.photo = true; stage.power = 1; stage.lights = stage.lights.map(() => 1); stage.garden.light(stage.lights, 1); stage.garden.group.rotation.y = turn; stage.spot.k = 0; renderer.setSize(w, h, false); film.size(w, h); stage.size(w, h); stage.pose(0);
+  stage.men.forEach((m, i) => { const at = men.find(x => x[0] === i); m.visible = !!at; if (at) { m.position.x = at[1] * SQ; m.position.z = at[2] * SQ; } });
+  const U = film.u; U.uDim.value = 1; U.uFlat.value = 0; U.uMono.value = 0; U.uLens.value = 0; U.uGlow.value = .085; const was = cam.fov;
+  for (let i = 0; i < 40; i++) { cam.clearViewOffset(); cam.fov = fov; cam.aspect = w / h; cam.position.set(...P); cam.up.set(0, 1, 0); cam.lookAt(...L); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); stage.draw(film.target, 7, .1); }
+  film.develop(cam, focus, blur, 7, { sun: null }); const blob = await new Promise(r => canvas.toBlob(r, type));
+  stage.scene.remove(fill); cam.fov = was; stage.men.forEach(m => { m.visible = true; }); stage.photo = false; stage.garden.group.rotation.y = 0; U.uLens.value = 1; stage.studio = root.dataset.theme === 'mono'; root.classList.remove('playing'); return blob;
+}

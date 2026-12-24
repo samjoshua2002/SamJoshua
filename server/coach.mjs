@@ -1,0 +1,45 @@
+// What the coach says about a move. The chess comes from Stockfish and the rules; Azure only turns those facts into a sentence, so it has nothing to make up.
+// Everything a browser sends is checked and worked out again here. No text from a visitor ever reaches the model.
+import { Match } from '../src/play/match.js';
+import { VARIANTS, fromUci, play, san, inCheck, moves, name } from '../src/play/rules.js';
+import { openingOf } from '../src/play/openings.js';
+import { COACHES } from '../src/play/coaches.js';
+
+const PIECE = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], WORTH = [0, 1, 3, 3, 5, 9, 0];
+const KIND = { brilliant: 'brilliant: it gives up material and still comes out ahead', great: 'great: the only move that keeps everything', best: 'the best move on the board', excellent: 'excellent, almost as good as the best', good: 'good enough, but not the strongest', book: 'a known opening move', inaccuracy: 'slightly inaccurate', mistake: 'a mistake', miss: 'a missed chance', blunder: 'a serious blunder' };
+const side = t => t > 0 ? 'White' : 'Black';
+/** A move in words. */
+function tell(pos, m) {
+  if (m.rook >= 0) return `castling ${m.rook > m.from ? 'kingside' : 'queenside'}`; const p = PIECE[m.drop || Math.abs(pos.b[m.from])], won = m.drop ? 0 : Math.abs(pos.b[m.to]) || (p === 'pawn' && m.to === pos.ep ? 1 : 0), after = play(pos, m);
+  return `${p} ${m.drop ? 'dropped on' : `from ${name(m.from)} to`} ${name(m.to)}${won ? `, taking a ${PIECE[won]}` : ''}${m.promo ? `, becoming a ${PIECE[m.promo]}` : ''}${inCheck(after) ? moves(after).length ? ', with check' : ', checkmate' : ''} (${san(pos, m)})`;
+}
+/** Valuable pieces the piece that just moved now attacks. */
+function hits(pos, m) { if (m.rook >= 0 || inCheck(pos)) return []; const p = Math.abs(pos.b[m.to]); return moves({ ...pos, turn: -pos.turn, ep: -1 }).filter(x => x.from === m.to && x.rook < 0 && WORTH[Math.abs(pos.b[x.to])] > Math.max(1, WORTH[p] - 1)).map(x => `${PIECE[Math.abs(pos.b[x.to])]} on ${name(x.to)}`).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3); }
+const standing = (e, me) => { if (Number.isInteger(e?.mate)) return e.mate * me > 0 ? 'the player can force checkmate' : 'the opponent can force checkmate'; if (!Number.isFinite(e?.cp)) return null; const v = Math.max(-2000, Math.min(2000, e.cp)) * me, a = Math.abs(v); return a < 40 ? 'the game is level' : `${v > 0 ? 'the player' : 'the opponent'} is ${a < 110 ? 'slightly better' : a < 280 ? 'clearly better' : 'winning'}`; };
+/** Checks what was sent and lists the facts of the move, or returns null when anything is off. */
+export function facts(d) {
+  if (!d || typeof d !== 'object' || !Object.hasOwn(COACHES, d.coach) || !Object.hasOwn(KIND, d.kind) || !Object.hasOwn(VARIANTS, d.variant) || !Array.isArray(d.line) || !d.line.length || d.line.length > 500) return null;
+  if (d.fen !== undefined && (typeof d.fen !== 'string' || d.fen.length > 100)) return null;
+  try {
+    const g = new Match({ variant: d.variant, fen: d.variant === 'chess960' ? d.fen : undefined }); for (const u of d.line) if (!g.move(u)) return null;
+    const l = g.line.at(-1), before = g.line.at(-2)?.pos ?? g.first, me = before.turn, weak = !['brilliant', 'great', 'best', 'book'].includes(d.kind), better = weak && fromUci(before, d.best), answer = !g.result && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(d.kind) && fromUci(l.pos, d.reply), f = [];
+    f.push(`Kind of chess: ${VARIANTS[d.variant].name}. The player has ${side(me)}. Move ${Math.ceil(g.ply / 2)}.`, `The player just played: ${tell(before, l.m)}.`, `Judgement: ${KIND[d.kind]}.`);
+    const opening = d.variant === 'standard' && g.ply < 16 && openingOf(g.line); if (opening) f.push(`Opening: ${opening}.`);
+    const a = standing(d.was, me), b = standing(d.is, me); if (a && b) f.push(a === b ? `Before and after: ${b}.` : `Before: ${a}. Now: ${b}.`);
+    const h = !['mistake', 'blunder'].includes(d.kind) && !answer ? hits(l.pos, l.m) : []; if (h.length) f.push(`The moved piece now attacks: ${h.join(', ')}.`);
+    if (better && san(before, better) !== l.san) f.push(`Better was: ${tell(before, better)}.`); if (answer) f.push(`The opponent's strongest answer now: ${tell(l.pos, answer)}.`); if (g.result) f.push('The game is over.');
+    return f;
+  } catch { return null; }
+}
+/** The messages for the model. */
+export const brief = (coach, f) => [{ role: 'system', content: `You are ${coach}, a chess coach sitting next to the player. You are ${COACHES[coach].style}
+Say one short sentence about the move, 16 words at most, written to the player as "you".
+Use only the facts given. Never add a move, square, threat or evaluation that is not in them. Never use the words pin, fork or skewer unless a fact does. Say why the move is good or bad when the facts show it.
+Name pieces and squares in words ("knight to f3"), never in notation like Nf3. No numbers for evaluation, no lists, no emoji, no quotation marks, no greeting. Do not open with the same stock praise each time.` }, { role: 'user', content: f.join('\n') }];
+/** The first sentences that fit in four lines on a phone. */
+export const brisk = (t, most = 130) => { const l = t.match(/[^.!?]+[.!?]+(?=\s|$)|.+$/g) ?? [t]; let s = l[0].trim(); for (const x of l.slice(1)) { if (s.length + x.trim().length + 1 > most) break; s += ' ' + x.trim(); } return s.slice(0, 260); };
+/** Azure's chat model, or null when it is not set up. */
+export function azure(e) {
+  if (!e.AZURE_OPENAI_ENDPOINT || !e.AZURE_OPENAI_API_KEY || !e.AZURE_OPENAI_DEPLOYMENT) return null; const url = `${e.AZURE_OPENAI_ENDPOINT.replace(/\/$/, '')}/openai/deployments/${encodeURIComponent(e.AZURE_OPENAI_DEPLOYMENT)}/chat/completions?api-version=${e.AZURE_OPENAI_API_VERSION || '2024-10-21'}`;
+  return async messages => { const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'content-type': 'application/json', 'api-key': e.AZURE_OPENAI_API_KEY }, body: JSON.stringify({ messages, max_completion_tokens: 120, temperature: .8 }) }); if (!r.ok) throw new Error(`Azure answered ${r.status}`); const t = (await r.json()).choices?.[0]?.message?.content?.trim(); if (!t) throw new Error('Azure said nothing'); return brisk(t.replace(/^["“]|["”]$/g, '')); };
+}

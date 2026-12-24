@@ -8,6 +8,8 @@ async function call(path, { method = 'GET', body, token } = {}) {
 export const create = (game, token) => call('/games', { method: 'POST', body: game, token });
 export const peek = id => call('/games/' + encodeURIComponent(id));
 export const profile = token => call('/me', { token });
+/** What the coach says about a move. The server writes it with Azure; if it cannot, the caller has a sentence of its own. */
+export const coach = body => online ? call('/coach', { method: 'POST', body }) : Promise.reject(new Error('No server.'));
 export const savePuzzles = (token, puzzles) => call('/me/puzzles', { method: 'PUT', body: puzzles, token });
 /** Joins a game and stays joined: if the line drops it calls again, and the server sends how things stand. */
 export function connect({ id, key, name, token }, on) {

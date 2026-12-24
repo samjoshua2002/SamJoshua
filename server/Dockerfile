@@ -4,8 +4,8 @@ WORKDIR /app
 COPY server/package.json server/package-lock.json server/
 RUN npm ci --omit=dev --prefix server
 COPY package.json ./
-COPY src/play/match.js src/play/rules.js src/play/
-COPY server/index.mjs server/
+COPY src/play/match.js src/play/rules.js src/play/openings.js src/play/coaches.js src/play/
+COPY server/index.mjs server/coach.mjs server/
 RUN mkdir -p /data && chown node:node /data
 USER node
 ENV PORT=5190 DATA=/data/games.db

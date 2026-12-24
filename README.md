@@ -31,4 +31,4 @@ cd server && node --test
 
 ## Thanks
 
-The computer player is [Stockfish](https://stockfishchess.org) (GPL-3.0, see `public/engine/README.txt`), the puzzles are from [Lichess](https://lichess.org), the song is La vaguelette by HOYO-MiX (Genshin Impact, all rights theirs), and the piano is Alexander Holm's Salamander Grand (see `public/piano/LICENCE.txt`).
+The computer player is [Stockfish](https://stockfishchess.org) (GPL-3.0, see `public/engine/README.txt`), the puzzles are from [Lichess](https://lichess.org), the song is La vaguelette by HOYO-MiX (Genshin Impact, all rights theirs). The sounds of the pieces are made in `src/sound.js`, without recordings.

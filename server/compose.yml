@@ -10,6 +10,10 @@ services:
       SIGN_IN: ${SIGN_IN_URL:?}/realms/chess
       SIGN_IN_CLIENT: chess-website
       TRUST_PROXY: "1"
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
     ports: ["127.0.0.1:5190:5190"]
     volumes: ["games:/data"]
   sign-in:

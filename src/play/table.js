@@ -3,7 +3,12 @@ import { makeBoard, pieceUrl } from './board.js';
 import { P, N, B, R, Q, LETTERS, inCheck, material, outcome, toUci, fromUci, san } from './rules.js';
 import { ending, clockName, speed } from './match.js';
 import { reply, judge, quit, LEVELS } from './engine.js';
-import { badge, chance, comment, summary, through, KINDS } from './review.js';
+import { BOTS, line as words_, lesson } from './bots.js';
+import { openingOf } from './openings.js';
+import { face, GROUND } from './faces.js';
+import { coach as askCoach } from './net.js';
+import { buzz, hold, soft } from '../touch.js';
+import { badge, chance, comment, grade, summary, through, KINDS } from './review.js';
 
 const WORDS = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen'], HOUR = 36e5, wait = ms => new Promise(r => setTimeout(r, ms));
 const two = n => String(n).padStart(2, '0'), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -21,27 +26,45 @@ const score = e => { const who = (e.mate ?? e.cp) > 0 ? 'White' : 'Black', a = M
  * ui: { sound, leave(), rematch(), fresh(), saved(g), done(g), note(text) }
  */
 export function makeTable(host, g, ui) {
-  const strip = c => `<div class="strip ${c}"><i class="side"></i><div class="who"><b></b><span class="taken"></span></div><div class="pocket" hidden></div><time hidden></time></div>`;
-  host.innerHTML = `<div class="table"><div class="spot"><div class="worth" hidden><i></i><b></b></div></div>${strip('far')}<div class="log"><p class="word-of" role="status"></p><svg class="curve" viewBox="0 0 100 24" preserveAspectRatio="none" hidden aria-hidden="true"></svg><div class="sum" hidden></div><div class="line" tabindex="-1"></div></div><div class="acts"></div>${strip('near')}</div>`;
-  const q = s => host.querySelector(s), told = q('.word-of'), line = q('.line'), acts = q('.acts'), curve = q('.curve'), sum = q('.sum'), worth = q('.worth'), strips = { far: q('.far'), near: q('.near') };
+  const strip = c => `<div class="strip ${c}"><i class="mug" hidden><img alt=""></i><i class="side"></i><div class="who"><b></b><span class="taken"></span></div><div class="pocket" hidden></div><time hidden></time></div>`;
+  host.innerHTML = `<div class="table"><div class="spot"><div class="worth" hidden><i></i><b></b></div></div>${strip('far')}<div class="log"><div class="tell"><button class="mug tutor" hidden aria-label="Change your coach"><img alt=""></button><p class="word-of" role="status"></p><button class="want" hidden>Coach</button></div><svg class="curve" viewBox="0 0 100 24" preserveAspectRatio="none" hidden aria-hidden="true"></svg><div class="sum" hidden></div><div class="line" tabindex="-1"></div></div><div class="acts"></div>${strip('near')}</div>`;
+  const q = s => host.querySelector(s), told = q('.word-of'), tutor = q('.tutor'), want = q('.want'), line = q('.line'), acts = q('.acts'), curve = q('.curve'), sum = q('.sum'), worth = q('.worth'), strips = { far: q('.far'), near: q('.near') };
   const board = makeBoard(q('.spot'), { label: 'Chess board. Arrow keys move the cursor, Enter picks up and puts down.', onMove: m => mine(m), onPocket: p => pockets(p), onPre: () => {} });
-  let at = g.match.ply, turn = 0, flip = g.me === -1, asking = null, review = null, marks = [], whole = false, low = false, closed = false, news = '', bubble = {};
+  let at = g.match.ply, turn = 0, flip = g.me === -1, asking = null, review = null, marks = [], whole = false, low = false, closed = false, news = '', bubble = {}, mood = null, last = '', quietFor = 0, lev = [], got = [], remark = null, sinceTold = 9, wasCoached = g.coached ?? 0; const bot = g.foe.kind === 'computer' ? BOTS[g.foe.level] : null, botName = bot?.name ?? 'The computer';
   board.flip(flip);
 
   const pos = () => at ? g.match.line[at - 1].pos : g.match.first, live = () => at === g.match.ply, sideOf = where => (where === 'near') !== flip ? 1 : -1;
   const other = () => g.me === 2 ? null : g.names[g.me > 0 ? 1 : 0], thinking = () => g.foe.kind === 'computer' && !g.match.result && g.match.turn !== g.me;
 
+  // ------------------------------------------------ the coach, and a badge on every move
+  const paintFace = (el, name) => { const u = face(name), im = el.firstChild; if (im.getAttribute('src') !== u) im.src = u; el.style.background = GROUND[name]; };
+  /** Badges and coaching hint at how good a position is. Against a friend they are there only when both said yes. */
+  const fair = () => !g.old && (g.foe.kind !== 'friend' || g.coached === 2), coach = () => fair() || (review && whole) ? ui.coach() : null, mineToo = n => g.me === 2 || g.match.line[n - 1]?.pos.turn === -g.me;
+  /** The engine's view after move n, asked for once and kept. */
+  const view = n => lev[n] ??= (async () => { const m = g.match, r = n === m.ply && m.result ? m.result : null; return r && !['resign', 'time', 'agreed', 'aborted'].includes(r.how) ? (r.winner ? { mate: 0, won: r.winner } : { cp: 0 }) : judge({ variant: m.variant, fen: m.fen, line: m.line.slice(0, n).map(l => l.uci), depth: 13, ms: 240, lines: 2 }); })();
+  /** Judges a move that was just made, puts its badge on the board and lets the coach speak. */
+  async function rate(n) {
+    const item = g.match.line[n - 1]; let e; try { e = [await view(n - 1), await view(n)]; } catch { return; } if (closed || g.match.line[n - 1] !== item) return; const evals = Array(n + 1).fill(null); evals[n - 1] = e[0]; evals[n] = e[1]; const k = grade(g.match, evals, n, got[n - 2]); if (!k) return; got[n] = k; moves(); if (!review) show(); if (['brilliant', 'great'].includes(k.kind)) buzz('take');
+    const loud = !['best', 'excellent', 'good', 'book'].includes(k.kind); if (!ui.coach() || !(loud || ++sinceTold > 1)) return; sinceTold = 0; explain(n, evals, k);
+  }
+  /** One or two sentences about a move: Azure's when it answers, a plain one when it does not. */
+  async function explain(n, evals, k) {
+    const m = g.match, item = m.line[n - 1], who = ui.coach(), a = evals[n - 1], b = evals[n], small = e => e && (e.mate !== undefined ? { mate: e.mate } : { cp: e.cp }), ks = []; ks[n] = k; let text;
+    try { text = (await askCoach({ coach: who, variant: m.variant, ...(m.variant === 'chess960' && { fen: m.fen }), line: m.line.slice(0, n).map(l => l.uci), kind: k.kind, best: a?.best ?? '', reply: b?.best ?? '', was: small(a), is: small(b) })).text; } catch { text = comment(m, evals, ks, n).text; }
+    if (closed || m !== g.match && g.match.line[n - 1]?.uci !== item.uci || !g.match.line[n - 1] || (review ? at !== n : g.match.ply > n + 1) || ui.coach() !== who) return; remark = { n, text }; news = ''; words(); soft(told, 0, 6);
+  }
+
   // ------------------------------------------------ drawing
   function show(jump) {
-    const m = at ? g.match.line[at - 1].m : null, mark = review && at ? marks[at] : null, best = mark ? comment(g.match, review, marks, at).better : null;
-    board.set(pos(), { last: m ? [m.drop ? m.to : m.from, m.to] : null, side: live() && !g.match.result ? g.me : 0, premoves: live() && g.me !== 2, jump, arrows: best && !best.drop ? [[best.from, best.to]] : [], badge: mark ? { s: m.to, html: badge(mark.kind, KINDS[mark.kind].name) } : null });
+    const m = at ? g.match.line[at - 1].m : null, kept = !review && fair() ? [at, at - 1].find(n => n > 0 && got[n] && (n === at || g.match.line[n - 1].m.to !== m.to)) : 0, mark = review && at ? marks[at] : kept ? got[kept] : null, best = mark && review ? comment(g.match, review, marks, at).better : null;
+    board.set(pos(), { last: m ? [m.drop ? m.to : m.from, m.to] : null, side: live() && !g.match.result ? g.me : 0, premoves: live() && g.me !== 2, jump, arrows: best && !best.drop ? [[best.from, best.to]] : [], badge: mark ? { s: kept ? g.match.line[kept - 1].m.to : m.to, html: badge(mark.kind, KINDS[mark.kind].name) } : null });
     for (const b of line.querySelectorAll('button')) { const on = +b.dataset.at === at; b.classList.toggle('here', on); if (on) { const t = b.offsetTop - line.offsetTop; if (t < line.scrollTop || t > line.scrollTop + line.clientHeight - 34) line.scrollTop = t - line.clientHeight / 2; const l = b.offsetLeft - line.offsetLeft; if (line.scrollWidth > line.clientWidth + 4) line.scrollLeft = l - line.clientWidth / 2; } }
     people(); pockets(0); gauge(); words();
   }
   function people() {
     const b = pos().b, first = g.match.first.b, have = new Map(); for (const p of b) have.set(p, (have.get(p) ?? 0) + 1); const lost = side => [Q, R, B, N, P].flatMap(p => Array(Math.max(0, first.filter(x => x === p * side).length - (have.get(p * side) ?? 0))).fill(p * side)), plain = !pos().pocket && g.match.variant !== 'horde', up = material(b);
     for (const w of ['far', 'near']) {
-      const s = sideOf(w), el = strips[w], ahead = up * s, now = !g.match.result && g.match.turn === s; el.querySelector('.side').className = `side ${s > 0 ? 'pale' : 'deep'}`; el.querySelector('b').textContent = g.names[s > 0 ? 0 : 1]; el.classList.toggle('now', now); el.classList.toggle('away', g.here ? !g.here[s > 0 ? 0 : 1] : false);
+      const s = sideOf(w), el = strips[w], ahead = up * s, now = !g.match.result && g.match.turn === s; el.querySelector('.side').className = `side ${s > 0 ? 'pale' : 'deep'}`; const mug = el.querySelector('.mug'), isBot = bot && s === -g.me; mug.hidden = !isBot; if (isBot) { paintFace(mug, bot.name); } el.querySelector('b').textContent = g.names[s > 0 ? 0 : 1]; el.classList.toggle('now', now); el.classList.toggle('away', g.here ? !g.here[s > 0 ? 0 : 1] : false);
       const checks = pos().variant === 'threeCheck' ? `<em>${pos().checks[s > 0 ? 0 : 1]} of 3 checks</em>` : ''; el.querySelector('.taken').innerHTML = bubble[s] ? `<em>${esc(bubble[s])}</em>` : checks || (plain ? lost(-s).map(p => `<img src="${pieceUrl(p)}" alt="">`).join('') + (ahead > 0 && pos().variant !== 'antichess' ? `<em>+${ahead}</em>` : '') : '');
     }
     tick();
@@ -53,7 +76,7 @@ export function makeTable(host, g, ui) {
     }
   }
   function moves() {
-    const l = g.match.line, black = g.match.first.turn < 0 ? 1 : 0, cell = i => { const x = l[i], k = review && marks[i + 1]?.kind; return x ? `<button data-at="${i + 1}">${esc(x.san)}${k ? badge(k, KINDS[k].name) : ''}</button>` : '<span></span>'; }; let h = '';
+    const l = g.match.line, black = g.match.first.turn < 0 ? 1 : 0, cell = i => { const x = l[i], k = (review ? marks : fair() ? got : [])[i + 1]?.kind; return x ? `<button data-at="${i + 1}">${esc(x.san)}${k ? badge(k, KINDS[k].name) : ''}</button>` : '<span></span>'; }; let h = '';
     for (let i = -black; i < l.length; i += 2) h += `<div><span>${(i + black) / 2 + 1}.</span>${i < 0 ? '<span></span>' : cell(i)}${cell(i + 1)}</div>`; line.innerHTML = h;
   }
   function gauge() {
@@ -63,21 +86,23 @@ export function makeTable(host, g, ui) {
   }
   /** One plain sentence about what is going on, and the buttons that make sense now. */
   function words() {
-    const m = g.match, r = m.result, mover = m.turn > 0 ? 'White' : 'Black'; let t = '';
-    if (review && !live()) { const e = review[at], c = comment(m, review, marks, at).text; t = e ? `${c ? c + ' ' : ''}${score(e)}.` : 'Thinking about this position.'; }
+    const m = g.match, r = m.result, mover = m.turn > 0 ? 'White' : 'Black', who = coach(), said = who && remark && (review ? at === remark.n && !live() : live() && !r && !g.waiting && m.ply <= remark.n + 1) ? remark.text : ''; let t = '', plain = false;
+    if (said && !news && !(m.offer && m.offer !== g.me && g.me !== 2) && !(m.ask && m.ask !== g.me && g.me !== 2) && !(g.coached === -g.me)) { t = said; plain = true; }
+    else if (review && !live()) { const e = review[at], c = comment(m, review, marks, at).text; t = e ? `${c ? c + ' ' : ''}${score(e)}.` : 'Thinking about this position.'; }
     else if (r) t = r.winner && g.me !== 2 ? `${r.winner === g.me ? 'You won' : 'You lost'}. ${ending(r)}.` : `${r.winner ? `${r.winner > 0 ? 'White' : 'Black'} won` : 'Draw'}. ${ending(r)}.`;
     else if (!live()) t = 'Looking back at an earlier move.'; else if (news) t = news;
     else if (m.offer && m.offer !== g.me && g.me !== 2) t = `${other()} offers a draw.`; else if (m.ask && m.ask !== g.me && g.me !== 2) t = `${other()} asks to take the last move back.`;
-    else if (g.waiting) t = g.waiting; else if (g.me === 2) t = `${mover} to move${inCheck(m.pos) ? ', in check' : ''}.`; else if (m.turn === g.me) t = inCheck(m.pos) ? 'You are in check.' : m.ply < 2 && m.time && !m.time.days ? 'Your move. The clock starts after the first moves.' : 'Your move.'; else t = g.foe.kind === 'computer' ? 'The computer is thinking.' : `${other()} is thinking.`;
-    if (told.textContent !== t) told.textContent = t; told.classList.toggle('big', !!r && live()); buttons();
+    else if (g.coached && g.coached === -g.me && !g.old) t = `${other()} would like coaches and move badges, for both of you.`;
+    else if (g.waiting) t = g.waiting; else if (g.me === 2) t = `${mover} to move${inCheck(m.pos) ? ', in check' : ''}.`; else if (m.turn === g.me) t = inCheck(m.pos) ? 'You are in check.' : m.ply < 2 && m.time && !m.time.days ? 'Your move. The clock starts after the first moves.' : 'Your move.'; else t = bot ? `${botName} is thinking.` : `${other()} is thinking.`;
+    if (told.textContent !== t) told.textContent = t; told.classList.toggle('big', !!r && live()); told.classList.toggle('talk', plain); tutor.hidden = !who || (!!r && live()); if (who) paintFace(tutor, who); want.hidden = !!who || !!r || !!g.old || !!review || !!g.coached; buttons();
   }
   function buttons() {
     const m = g.match, b = (k, t, main) => `<button data-do="${k}"${main ? ' class="main"' : ''}>${t}</button>`, mine_ = g.me !== 2, friend = g.foe.kind === 'friend'; let h;
     if (asking) h = b('yes', asking.yes, true) + b('no', 'No');
-    else if (m.result) h = (g.old || (review && !live()) ? '' : b('rematch', friend ? (g.wants === g.me ? 'Waiting for a yes' : g.wants ? 'Accept the rematch' : 'Rematch') : 'Play again', !review)) + (review ? whole ? live() ? b('walk', 'Step through it', true) : b('last', 'Summary', true) : '' : b('review', 'Review the game', !!g.old)) + b('copy', 'Copy the moves') + b('fresh', 'New game');
+    else if (m.result) h = (g.old || (review && !live()) ? '' : b('rematch', friend ? (g.wants === g.me ? 'Waiting for a yes' : g.wants ? 'Accept the rematch' : 'Rematch') : 'Play again', !review)) + (review ? whole ? live() ? b('walk', 'Step through it', true) : b('last', 'Summary', true) : '' : b('review', 'Review', !!g.old)) + b('share', 'Share') + b('fresh', 'New game');
     else if (!live()) h = b('live', 'Back to the game', true);
-    else if (friend && m.offer === -g.me) h = b('draw', 'Accept', true) + b('nodraw', 'Play on'); else if (friend && m.ask === -g.me) h = b('back', 'Let them', true) + b('noback', 'No');
-    else h = (friend ? (m.ply && m.ask !== g.me ? b('back', 'Ask to take back') : '') : m.ply ? b('back', 'Take back') : '') + (m.claimable && (!mine_ || m.turn === g.me) ? b('claim', 'Claim a draw') : m.ply > 1 ? (m.offer === g.me ? '' : b('draw', mine_ ? 'Offer a draw' : 'Agree a draw')) : '') + b('resign', m.ply < 2 ? 'Call it off' : 'Resign') + (friend ? b('hello', 'Say hello') : '');
+    else if (friend && g.coached === -g.me) h = b('coach', 'Turn them on', true) + b('nocoach', 'No thanks'); else if (friend && m.offer === -g.me) h = b('draw', 'Accept', true) + b('nodraw', 'Play on'); else if (friend && m.ask === -g.me) h = b('back', 'Let them', true) + b('noback', 'No');
+    else h = (friend ? (m.ply && m.ask !== g.me ? b('back', 'Take back') : '') : m.ply ? b('back', 'Take back') : '') + (m.claimable && (!mine_ || m.turn === g.me) ? b('claim', 'Claim a draw') : m.offer === g.me ? '' : b('draw', mine_ ? 'Offer draw' : 'Agree a draw')) + b('resign', 'Resign') + (friend ? b('hello', 'Hello') : '');
     h += '<span class="steps">' + [['first', 'First position', 'm17 6-6 6 6 6M7 6v12'], ['prev', 'One move back', 'm15 6-6 6 6 6'], ['next', 'One move forward', 'm9 6 6 6-6 6'], ['last', 'Latest position', 'm7 6 6 6-6 6M17 6v12'], ['flip', 'Turn the board', 'M7 4v15m0 0-3-3m3 3 3-3M17 20V5m0 0-3 3m3-3 3 3']].map(([k, t, d]) => `<button data-do="${k}" aria-label="${t}" title="${t}"${(k === 'first' || k === 'prev') && !at || (k === 'next' || k === 'last') && live() ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join('') + '</span>';
     if (acts.was !== h) { const had = acts.contains(document.activeElement) ? document.activeElement.dataset.do : null; acts.was = h; acts.innerHTML = h; if (had) (acts.querySelector(`[data-do=${had}]:not([disabled])`) ?? acts.querySelector('button:not([disabled])'))?.focus({ preventScroll: true }); }
   }
@@ -88,41 +113,55 @@ export function makeTable(host, g, ui) {
   const timer = setInterval(tick, 100);
 
   // ------------------------------------------------ playing
-  const hear = i => { const q = i.pos, was = i.m; if (g.match.result?.how === 'checkmate') ui.sound.mate(); else ui.sound.play(inCheck(q) ? 'check' : /x/.test(i.san) || was.promo ? 'aside' : 'down'); };
+  const hear = i => { const q = i.pos, was = i.m; const took = /x/.test(i.san); if (g.match.result?.how === 'checkmate') { buzz('end'); return ui.sound.mate(); } buzz(inCheck(q) ? 'check' : took ? 'take' : 'move'); ui.sound.play(took ? 'aside' : was.rook >= 0 ? 'castle' : was.promo ? 'promote' : inCheck(q) ? 'check' : g.me !== 2 && q.turn === g.me ? 'theirs' : 'down'); if (took && inCheck(q)) ui.sound.play('check', .6, 1, .1); };
   function mine(m) { if (!live() || g.match.result) return; const uci = toUci(m, g.match.pos), i = g.match.move(uci); if (!i) { if (g.match.result) finish(); return show(); } if (g.foe.kind === 'friend') g.net.send('move', { uci, ply: g.match.ply - 1 }); after(i); }
-  function after(i) { at = g.match.ply; asking = null; news = ''; review = null; whole = false; g.flagged = false; hear(i); moves(); show(); if (g.match.result) return finish(); ui.saved(g); if (thinking()) think(); else { const p = g.me === 2 ? null : board.takePre(); if (p) mine(p); } }
+  function after(i) { at = g.match.ply; asking = null; news = ''; review = null; whole = false; g.flagged = false; if (mineToo(at)) remark = null; hear(i); moves(); show(); if (fair() && mineToo(at)) rate(at); if (g.match.result) return finish(); ui.saved(g); if (fair() && !mineToo(at)) view(at).catch(() => {}); if (thinking()) think(); else { const p = g.me === 2 ? null : board.takePre(); if (p) mine(p); } }
+  const say = (side, text, ms = 5000) => { bubble[side] = text; people(); setTimeout(() => { if (bubble[side] === text) { bubble[side] = null; if (!closed) people(); } }, ms); };
+  /** The bot says something now and then: at the start and the end, and when the game turns. */
+  function chat(when) { if (!bot) return; const t = words_(bot, when, last); if (!t) return; last = t; quietFor = 6; say(-g.me, t); }
+  function react(i, r, before) {
+    if (!bot) return; const was = mood, m = g.match; mood = r.v ?? null; quietFor--; if (m.result) return; const gift = was !== null && mood !== null && Math.abs(was) < 900 && mood - was > 170, ouch = was !== null && mood !== null && was - mood > 170;
+    if (gift && bot.teach && ui.coach()) return; if (gift && bot.teach) { const best = r.best && fromUci(before, r.best); news = best ? lesson(before, best) : ''; return; } if (gift) return chat('gift'); if (quietFor > 0) return; if (ouch) chat('ouch'); else if (inCheck(i.pos)) chat('check'); else if (bot.teach && m.ply > 5 && m.ply < 10 && !g.named) { const name = m.variant === 'standard' && openingOf(m.line); if (name) { g.named = true; quietFor = 6; say(-g.me, `This is the ${name}.`); } }
+  }
   async function think() {
     const my = ++turn, m = g.match, began = performance.now(); let r; try { r = await reply({ variant: m.variant, fen: m.fen, line: m.line.map(l => l.uci), level: g.foe.level, left: m.left(m.turn) }); } catch { r = {}; }
-    const rest = Math.min(620, m.time && !m.time.days ? m.left(m.turn) / 40 : 620) - (performance.now() - began); if (rest > 0) await wait(rest); if (closed || my !== turn || g.match.result) return; const i = g.match.move(r.uci); if (i) after(i); else if (g.match.result) finish(); else { news = 'The computer stopped answering. Take a move back to wake it up.'; words(); }
+    // a person answers a capture at once, knows the opening by heart and takes longer when there is a lot to choose from
+    const before = m.pos, swap = m.line.at(-1) && r.uci && !r.uci.includes('@') && r.uci.slice(2, 4) === m.line.at(-1).uci.slice(2, 4), full = (r.known || swap || m.legal.length < 4 ? 480 : 620 + Math.min(40, m.legal.length) * 22 * Math.random()) * (bot?.pace ?? 1), rest = Math.min(Math.max(380, full), m.time && !m.time.days ? m.left(m.turn) / 40 : 2200) - (performance.now() - began); if (rest > 0) await wait(rest); if (closed || my !== turn || g.match.result) return; const i = g.match.move(r.uci); if (i) { after(i); react(i, r, before); if (news) words(); } else if (g.match.result) finish(); else { news = `${botName} stopped answering. Take a move back to try again.`; words(); }
   }
-  function finish() { turn++; asking = null; news = ''; board.clearPre(); if (at >= g.match.ply - 1) at = g.match.ply; if (!g.counted) { g.counted = true; if (g.match.result.how !== 'checkmate') ui.sound.play('down'); ui.done(g); } moves(); show(); }
+  function finish() { turn++; asking = null; news = ''; board.clearPre(); if (at >= g.match.ply - 1) at = g.match.ply; if (!g.counted) { g.counted = true; if (g.match.result.how !== 'checkmate') { buzz('end'); ui.sound.play('mate', .8); } if (bot && !g.old && g.match.result.how !== 'aborted') chat(g.match.result.winner === g.me ? 'loss' : g.match.result.winner ? 'win' : 'draw'); ui.done(g); } moves(); show(); }
   async function look() {
-    if (review) return; const my = ++turn, m = g.match; review = Array(m.ply + 1).fill(null); marks = []; whole = false; at = m.ply; gauge(); words();
+    if (review || ui.gate?.(g)) return; const my = ++turn, m = g.match; review = Array(m.ply + 1).fill(null); marks = []; whole = false; at = m.ply; gauge(); words();
     const r = await through(m, (i, e, k) => { review[i] = e[i]; marks[i] = k[i]; news = ''; if (i === at || i === m.ply || i % 4 === 0) { gauge(); moves(); } if (i < m.ply) told.textContent = `Looking at move ${Math.floor(i / 2) + 1} of ${Math.ceil(m.ply / 2)}.`; }, () => !closed && my === turn && !!review); if (!r) return; ui.reviewed?.(g, marks); if (g.at !== undefined) { at = g.at; g.at = undefined; }
     whole = true; sum.innerHTML = summary(m, marks, g.names); moves(); show();
   }
-  const go = n => { const v = Math.max(0, Math.min(g.match.ply, n)); if (v === at) return; at = v; show(Math.abs(v - at) > 1); };
+  const talk = () => { const n = at; clearTimeout(talk.t); if (review && whole && n && !live() && ui.coach() && marks[n] && remark?.n !== n) talk.t = setTimeout(() => { if (!closed && review && at === n) explain(n, review, marks[n]); }, 650); };
+  const go = n => { const v = Math.max(0, Math.min(g.match.ply, n)), far = Math.abs(v - at) > 1; if (v === at) return; const x = g.match.line[Math.max(v, at) - 1]; if (!far) ui.sound.play(/x/.test(x?.san) ? 'aside' : 'down', .55); at = v; show(far); talk(); };
   const ask = (yes, then) => { asking = { yes, then }; words(); acts.querySelector('.main')?.focus({ preventScroll: true }); }, over = (w, how) => { g.match.end(w, how); finish(); };
+  /** Everything known about positions that no longer exist is thrown away. */
+  const trim = () => { const n = g.match.ply; lev.length = Math.min(lev.length, n + 1); got.length = Math.min(got.length, n + 1); if (remark?.n > n) remark = null; };
   const DO = {
     first: () => go(0), prev: () => go(at - 1), next: () => go(at + 1), last: () => go(g.match.ply), live: () => go(g.match.ply), flip: () => { flip = !flip; board.flip(flip); show(true); }, yes: () => { const a = asking; asking = null; a?.then(); words(); }, no: () => { asking = null; words(); },
-    resign: () => ask(g.match.ply < 2 ? 'Yes, call it off' : 'Yes, resign', () => { if (g.foe.kind === 'friend') return g.net.send('resign'); g.match.ply < 2 ? over(0, 'aborted') : over(-(g.me === 2 ? g.match.turn : g.me), 'resign'); }),
-    back() { const m = g.match; if (g.foe.kind === 'friend') return g.net.send('back', { yes: true }); turn++; quit(); const n = g.me === 2 || m.turn !== g.me ? 1 : Math.min(2, m.ply); if (m.back(n)) { at = m.ply; news = ''; board.clearPre(); moves(); show(); ui.saved(g); if (thinking()) think(); } }, noback: () => g.net.send('back', { yes: false }),
-    async draw() { const m = g.match; if (g.foe.kind === 'friend') return g.net.send('draw', { yes: true }); if (g.me === 2) return ask('Yes, a draw', () => over(0, 'agreed')); const my = turn; news = 'The computer is considering it.'; words(); const e = await judge({ variant: m.variant, fen: m.fen, line: m.line.map(l => l.uci), depth: 12, ms: 300 }); if (closed || my !== turn || m.result) return; if (m.ply >= 40 && e.cp !== undefined && Math.abs(e.cp) < 45) over(0, 'agreed'); else { news = 'The computer wants to play on.'; words(); } }, nodraw: () => g.net.send('draw', { yes: false }),
+    resign: () => ask('Yes, resign', () => { if (g.foe.kind === 'friend') return g.net.send('resign'); over(-(g.me === 2 ? g.match.turn : g.me), 'resign'); }),
+    back() { const m = g.match; if (g.foe.kind === 'friend') return g.net.send('back', { yes: true }); turn++; quit(); const n = g.me === 2 || m.turn !== g.me ? 1 : Math.min(2, m.ply); if (m.back(n)) { mood = null; trim(); at = m.ply; news = ''; board.clearPre(); moves(); show(); ui.saved(g); if (thinking()) think(); } }, noback: () => g.net.send('back', { yes: false }),
+    async draw() { const m = g.match; if (g.foe.kind === 'friend') return g.net.send('draw', { yes: true }); if (g.me === 2) return ask('Yes, a draw', () => over(0, 'agreed')); const my = turn; news = `${botName} is considering it.`; words(); const e = await judge({ variant: m.variant, fen: m.fen, line: m.line.map(l => l.uci), depth: 12, ms: 300 }); if (closed || my !== turn || m.result) return; if (m.ply >= 40 && e.cp !== undefined && Math.abs(e.cp) < 45) over(0, 'agreed'); else { news = `${botName} wants to play on.`; words(); } }, nodraw: () => g.net.send('draw', { yes: false }),
     claim: () => g.foe.kind === 'friend' ? g.net.send('claim') : g.match.claimDraw() && finish(), review: look, walk: () => go(1), rematch: () => g.foe.kind === 'friend' ? g.net.send('rematch') : ui.rematch(g), fresh: () => ui.fresh(g),
-    async copy() { const t = g.match.pgn({ white: g.names[0], black: g.names[1], site: location.host }); try { await navigator.clipboard.writeText(t); ui.note('The moves are copied.'); } catch { ui.note('Your browser did not allow copying.'); } },
+    coach() { if (g.foe.kind === 'friend' && g.coached !== 2) { if (g.coached === g.me) return; g.net.send('coach', { yes: true }); if (!g.coached) { news = `Asked ${other()}. Coaches help both of you or nobody.`; words(); } return; } ui.pickCoach(); }, nocoach: () => g.net.send('coach', { yes: false }),
+    share: () => ui.share({ ...g, reviewed: whole ? { review, marks } : null }),
     hello() { acts.was = ''; acts.innerHTML = ['Hello!', 'Good luck.', 'Nice move.', 'Well played.', 'Thank you.', 'Back in a minute.'].map((t, i) => `<button data-say="${i}">${t}</button>`).join(''); acts.querySelector('button').focus({ preventScroll: true }); },
   };
+  tutor.onclick = () => ui.pickCoach(); want.onclick = () => DO.coach();
+  const free = hold(acts, t => { const k = t.closest('[data-do=prev],[data-do=next]')?.dataset.do; return k && (() => { const was = at; DO[k](); return at !== was; }); });
   acts.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.say) { g.net.send('hello', { i: +b.dataset.say }); return buttons(); } DO[b.dataset.do]?.(); });
   line.addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.at); }); curve.addEventListener('click', e => { const r = curve.getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * g.match.ply)); });
   for (const w of ['far', 'near']) strips[w].addEventListener('click', e => { const b = e.target.closest('.pocket button'); if (b) board.pocket(+b.dataset.p); });
 
-  g.counted = !!g.match.result; moves(); show(true); if (thinking()) think(); if (g.at !== undefined && g.match.result) look();
+  g.counted = !!g.match.result; moves(); show(true); if (fair() && !g.match.result) view(g.match.ply).catch(() => {}); if (bot && !g.match.result && g.match.ply < 2) setTimeout(() => { if (!closed && !g.match.result) chat('start'); }, 700); if (thinking()) think(); if (g.reviewed) { ({ review, marks } = g.reviewed); whole = true; g.reviewed = null; sum.innerHTML = summary(g.match, marks, g.names); moves(); show(); } else if (g.at !== undefined && g.match.result) look();
   return {
-    board, game: g, do: k => DO[k]?.(), say: (side, text) => { bubble[side] = text; people(); setTimeout(() => { if (bubble[side] === text) { bubble[side] = null; if (!closed) people(); } }, 5000); },
+    board, game: g, do: k => DO[k]?.(), say,
     /** The server says how the game stands. */
-    sync(kind, item) { const was = at === g.match.ply - (item ? 1 : 0) || at > g.match.ply; if (item) { g.flagged = false; if (was) return after(item); moves(); show(); return; } if (was || g.match.result) at = g.match.ply; asking = null; if (g.match.result) finish(); else { g.counted = false; review = null; moves(); show(); const p = g.match.turn === g.me ? board.takePre() : null; if (p) mine(p); } },
-    refresh: () => { people(); words(); }, tell: t => { news = t; words(); }, focus: () => board.el.focus({ preventScroll: true }),
-    close() { closed = true; turn++; clearInterval(timer); quit(); if (!g.match.result) ui.saved(g); },
+    sync(kind, item) { trim(); if (g.coached !== wasCoached) { wasCoached = g.coached; news = g.coached === 2 ? 'Coaches and move badges are on for both of you.' : g.coached ? news : 'Coaches are off for this game.'; if (g.coached === 2 && !g.match.result) view(g.match.ply).catch(() => {}); } const was = at === g.match.ply - (item ? 1 : 0) || at > g.match.ply; if (item) { g.flagged = false; if (was) return after(item); moves(); show(); return; } if (was || g.match.result) at = g.match.ply; asking = null; if (g.match.result) finish(); else { g.counted = false; review = null; moves(); show(); const p = g.match.turn === g.me ? board.takePre() : null; if (p) mine(p); } },
+    refresh: () => { people(); words(); }, /** Someone chose another coach, or none. */ coached(gone) { remark = null; if (gone && g.foe.kind === 'friend' && g.coached === 2 && !g.match.result) g.net.send('coach', { yes: false }); words(); talk(); }, tell: t => { news = t; words(); }, focus: () => board.el.focus({ preventScroll: true }),
+    close() { closed = true; clearTimeout(talk.t); free(); turn++; clearInterval(timer); quit(); if (!g.match.result) ui.saved(g); },
   };
 }
 export { LEVELS, clockName, speed, LETTERS };
