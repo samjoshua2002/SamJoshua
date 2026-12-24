@@ -1,4 +1,5 @@
 // Adding up what was played: streaks, results, accuracy, openings and the best move. Plain sums over the log in store.js; nothing here touches the page.
+import { ORDER } from './bots.js';
 import { speed, Match } from './match.js';
 import { openingOf } from './openings.js';
 import { toFen } from './rules.js';
@@ -35,7 +36,7 @@ export function sum({ log, days, puzzles }, since = 0, until = Infinity) {
   const all = log.filter(g => g.at >= since && g.at < until).sort((a, b) => a.at - b.at), mine = all.filter(g => g.won !== null), graded = mine.filter(g => g.acc !== null), kinds = {}, from = since ? dayOf(since) : '', to = until === Infinity ? '9' : dayOf(until), d = Object.fromEntries(Object.entries(days).filter(([k]) => k >= from && k < to));
   for (const g of graded) for (const k in g.kinds) kinds[k] = (kinds[k] ?? 0) + g.kinds[k];
   let best = null; for (const g of graded) if (g.best && (!best || RANK[g.best.kind] > RANK[best.kind] || (g.best.kind === best.kind && g.best.gap > best.gap))) best = { ...g.best, id: g.id, at: g.at, foe: g.foe, level: g.level, name: g.name };
-  let run = 0, wins = 0; for (const g of mine) { run = g.won > 0 ? run + 1 : 0; wins = Math.max(wins, run); } const beaten = mine.filter(g => g.won > 0 && g.foe === 'computer'), hardest = beaten.reduce((a, g) => !a || g.level > a.level ? g : a, null), finest = graded.reduce((a, g) => !a || g.acc > a.acc ? g : a, null), p = Object.values(d);
+  let run = 0, wins = 0; for (const g of mine) { run = g.won > 0 ? run + 1 : 0; wins = Math.max(wins, run); } const beaten = mine.filter(g => g.won > 0 && g.foe === 'computer'), hardest = beaten.reduce((a, g) => !a || ORDER.indexOf(g.level) > ORDER.indexOf(a.level) ? g : a, null), finest = graded.reduce((a, g) => !a || g.acc > a.acc ? g : a, null), p = Object.values(d);
   return { games: all.length, shared: all.length - mine.length, moves: all.reduce((s, g) => s + g.moves, 0), ...tally(mine), wins, speeds: SPEEDS.map(s => ({ name: s, ...tally(mine.filter(g => g.speed === s)) })).filter(s => s.n), white: tally(mine.filter(g => g.me > 0)), black: tally(mine.filter(g => g.me < 0)), openings: { white: top(mine.filter(g => g.me > 0), g => g.opening), black: top(mine.filter(g => g.me < 0), g => g.opening), all: top(mine, g => g.opening) }, kindsOf: top(all, g => g.kind), hardest, finest,
     acc: mean(graded.map(g => g.acc)), accWhite: mean(graded.filter(g => g.me > 0).map(g => g.acc)), accBlack: mean(graded.filter(g => g.me < 0).map(g => g.acc)), graded: graded.length, recent: graded.slice(-20).map(g => ({ id: g.id, acc: g.acc, won: g.won, at: g.at })), kinds, best, streak: streak(d), puzzles: { solved: p.reduce((s, x) => s + (x.p ?? 0), 0), tried: p.reduce((s, x) => s + (x.t ?? 0), 0), run: puzzles.run, best: puzzles.best }, active: p.filter(x => x.g || x.p).length };
 }

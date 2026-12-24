@@ -4,7 +4,7 @@
 import { skin } from './theme.js';
 const WORD = [...'Yourmove'], FILES = [...'abcdefgh'], f = n => +n.toFixed(2);
 // how the camera stands, in thousandths of the page's width: where the files run together, how fast they do, and the picture's height. The same numbers are in tools/shoot.js and tools/ending.mjs.
-const WIDE = { name: 'wide', vx: 850, vy: 215, k: .15, high: 620 }, TALL = { name: 'tall', vx: 640, vy: 470, k: .2, high: 1800 };
+const WIDE = { name: 'wide', vx: 850, vy: 215, k: .15, high: 620 };
 function board({ name, vx, vy, k, high }) {
   const s = t => 1 / (1 + k * t), x = (i, t) => vx + (i * 125 - vx) * s(t), up = t => vy * (1 - s(t)), c = v => f(v / 10) + 'cqw', q = t => 125 * s(t);
   // the part of the picture that a pushed pawn changes
@@ -15,12 +15,15 @@ function board({ name, vx, vy, k, high }) {
     ${FILES.map((n, i) => `<img class="glow" data-src="/ending/colour-${name}-g${i}.webp" style="${lit(i)}" alt="">`).join('')}
     ${FILES.map((n, i) => `<button class="push" data-f="${i}" aria-label="Start a game with ${n}4" style="left:${c(x(i + .5, .5))};bottom:${c(up(.5) - q(.5) * .32)};width:${c(q(.5) * .86)};height:${c(q(.5) * 1.42)}"></button>`).join('')}</div>`;
 }
-export const ending = () => `<div class="edge">${board(WIDE)}${board(TALL)}<h2 aria-label="Your move">${WORD.map(c => `<span aria-hidden="true" data-c="${c}">${c}</span>`).join('')}</h2></div>`;
+/** Phones get a real board, flat and as wide as the screen, with every piece where a game starts. */
+const flat = () => { const at = (p, x, y) => `<img src="${skin(`/pieces/flat/${p}.svg`)}" alt="" style="left:${x * 12.5}%;top:${y * 12.5}%">`, row = [...'RNBQKBNR']; return `<div class="field tall">${row.map((p, x) => at('b' + p, x, 0) + at('bP', x, 1) + at('w' + p, x, 7)).join('')}${FILES.map((n, x) => `<button class="push" data-f="${x}" aria-label="Start a game with ${n}4" style="left:${x * 12.5}%"><img src="${skin('/pieces/flat/wP.svg')}" alt=""></button>`).join('')}</div>`; };
+export const ending = () => `<div class="edge">${board(WIDE)}${flat()}<h2 aria-label="Your move">${WORD.map(c => `<span aria-hidden="true" data-c="${c}">${c}</span>`).join('')}</h2></div>`;
 
 /** `start(from, move)` opens the game from that pawn with the move already made. */
 export function pushes(el, { sound, still, start }) {
   let busy = false; const ready = m => { const u = skin(m.dataset.src); if (m.getAttribute('src') !== u) m.src = u; return m.decode().catch(() => {}); };
-  for (const field of el.querySelectorAll('.field')) {
+  for (const b of el.querySelectorAll('.tall .push')) b.onclick = () => { if (busy) return; busy = true; const n = FILES[+b.dataset.f]; b.classList.add('gone'); sound.play('down', .9, 1, still ? 0 : .16); setTimeout(() => start(b, `${n}2${n}4`), still ? 0 : 420); setTimeout(() => { busy = false; b.classList.remove('gone'); }, 2200); };
+  for (const field of el.querySelectorAll('.wide.field')) {
     const glows = [...field.querySelectorAll('.glow')], after = [...field.querySelectorAll('.after')]; let aim = -1; const show = () => glows.forEach((g, i) => g.classList.toggle('on', i === aim)), point = n => { aim = n; if (n < 0) show(); else ready(glows[n]).then(show); };
     for (const b of field.querySelectorAll('.push')) {
       const n = +b.dataset.f; b.onpointerenter = e => { ready(after[n]); if (e.pointerType === 'mouse' && !busy) point(n); }; b.onpointerleave = () => { if (document.activeElement !== b) point(-1); }; b.onfocus = () => { ready(after[n]); if (b.matches(':focus-visible')) point(n); }; b.onblur = () => point(-1);

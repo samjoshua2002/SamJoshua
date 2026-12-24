@@ -1,3 +1,4 @@
+import { shade } from '../theme.js'; import { FACES as MORE, GROUND as MORE_GROUND } from './anime.js';
 // The people you play and learn from, drawn by hand as flat pictures. They are made up: none of them is a real player.
 const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`, line = (d, c, w = 3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, dot = (x, y, rx, ry, c) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/>`;
 /* One light from the upper left. Every face is built from the same few layers: hair behind, clothes, neck, ears, head, shadow, features, hair in front. */
@@ -12,7 +13,7 @@ const nose = (dark, w = 0) => p(`M121 95c4 8 9 15 9 20 0 4-4 6-9 6 3-7 2-16 0-26
 const grin = (lip, y = 0) => `<g transform="translate(0 ${y})">` + p('M101 131c6 1.500 12 2.500 19 2.500s13-1 19-2.500c-2 10-9 16-19 16s-17-6-19-16z', '#6e231e') + p('M103.500 132c11 2.600 22 2.600 33 0-.6 3-1.600 4.600-2.600 6-9 2-19 2-28 0-1-1.400-2-3-2.400-6z', '#fffaf3') + p('M110 144c6-3 14-3 20 0-6 4-14 4-20 0z', '#c65a50') + line('M99 129.500c1 1 2 1.500 3 1.600M141 129.500c-1 1-2 1.500-3 1.600', lip, 2.2) + '</g>';
 const shut = (lip, d = 'M104 134c5 3 11 4 16 4s12-1 17-5', y = 0) => p(`M107 ${135 + y}c4-3 9-4 13-2 4-2 9-1 13 2-3 6-8 8-13 8s-10-2-13-8z`, lip, 'opacity=".85"') + line(d, '#6e2a22', 2.3);
 const strands = (d, c, w = 2) => line(d, c, w);
-const FACES = {
+const FACES = { ...MORE,
   // a child who has just learned the moves
   Pip: () => body({ skin: '#f8cba6', dark: '#e0a27a', wear: '#f3b83f', fold: '#d2901f', collar: p('M88 176c6 18 58 18 64 0l9 4c-6 26-76 26-82 0z', '#e8a52c') + line('M34 214c20-7 38-10 56-10M150 204c18 0 36 3 56 10', '#fff1d2', 8) + p('M112 206h16v5h-3v7l5 14h-20l5-14v-7h-3zM120 196a7 7 0 1 1 0 .1z', '#7a4618') }) + ears('#f8cba6', '#e0a27a') + skull(CHILD, '#f8cba6', '#e0a27a', 'a') + look('#5b8240', '#5a2f14', { y: 102, open: 9.500, w: 10 }) + brow('#a65d25', -1, .8) + p('M114 118c3 4 9 4 12 0-1-4-3-6-6-6s-5 2-6 6z', '#eaa983') + line('M114 119c3 3 9 3 12 0', '#cf8159', 2.2) + [[86, 115], [92, 119], [97, 114], [90, 111], [143, 114], [148, 119], [154, 115], [150, 111]].map(([x, y]) => dot(x, y, 1.4, 1.4, '#cb7c4c')).join('') + grin('#b8584a', -1) + p('M118.500 132.500h3v5h-3z', '#6e231e', 'opacity=".5"')
     + p('M69 98c-9-38 10-68 46-70-2-6-1-11 3-15 3 6 7 10 14 12 2-5 5-8 10-9-1 6 0 10 4 14 26 8 34 36 25 68-3-10-7-18-13-24 0 5-1 8-4 11-4-6-9-10-15-12-1 5-3 9-7 12-3-5-8-9-14-11-2 6-6 11-12 13 0-4 0-7-1-10-7 5-12 10-14 16-8-1-16 0-22 5z', '#cf7f35') + p('M146 30c26 8 34 36 25 68-3-10-7-18-13-24 2-16-2-32-12-44z', '#a9601f') + strands('M86 62c5-12 14-20 26-24M104 66c3-10 8-17 16-22M134 40c8 5 13 12 15 20M78 80c0-8 1-14 4-20', '#e9a458', 2.4),
@@ -37,7 +38,8 @@ const FACES = {
   Stockfish: () => p('M22 214c30-14 48 8 78-4s56-10 78 2 30 2 40-2v40H22z', '#2f7f8f') + p('M36 128c-8-22-20-34-34-38 6 22 6 60 0 82 14-4 26-18 34-40z', '#d9622f') + p('M24 130c22-50 66-76 114-70 42 5 72 34 82 72-12 40-44 66-86 68-48 2-90-22-110-70z', '#f0813f') + p('M24 130c30 26 118 40 196 2-12 40-44 66-86 68-48 2-90-22-110-70z', '#ffd9a0') + p('M96 66c10-26 38-38 66-30-12 8-16 18-16 28z', '#d9622f') + p('M92 140c14 12 16 34 2 46-14-10-18-32-2-46z', '#d9622f') + line('M148 82c-14 28-14 64 2 92', '#c9531f', 4) + dot(180, 112, 17, 18, '#fffaf2') + dot(184, 113, 9, 10, '#1d1410') + dot(187, 109, 3, 3, '#fff') + line('M158 92c10-10 26-12 38-4', '#a63f12', 6) + line('M176 152c14 2 28-2 38-12', '#7a2c0a', 4.6) + line('M58 116c6 6 6 14 0 20M80 104c6 6 6 14 0 20M108 96c6 6 6 14 0 20', '#c9531f', 3.4),
 };
 /** The colour behind each of them. */
-export const GROUND = { Pip: '#fbe3b0', Mira: '#94cbb9', Dash: '#f3a850', Bruno: '#d29a68', Nell: '#bba4dc', Otto: '#cdc7ab', Ines: '#93b4e2', Stockfish: '#92d2da' };
+export const GROUND = { ...MORE_GROUND, Pip: '#fbe3b0', Mira: '#94cbb9', Dash: '#f3a850', Bruno: '#d29a68', Nell: '#bba4dc', Otto: '#cdc7ab', Ines: '#93b4e2', Stockfish: '#92d2da' };
+export const ground = n => shade(GROUND[n]);
 const made = new Map();
 /** The picture as an address an image can use. */
 export function face(name) { if (!made.has(name)) made.set(name, 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 240 240">${FACES[name]()}</svg>`)); return made.get(name); }

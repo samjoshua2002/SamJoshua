@@ -8,7 +8,8 @@ body::before { content: ''; position: fixed; inset: 0; background: linear-gradie
 @keyframes lights { from { filter: brightness(.15); } } @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 .pf-v5-c-login { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 84px var(--m) 40px; } .pf-v5-c-login__container { width: min(380px, 100%); }
 header { position: absolute; top: 30px; left: var(--m); font-size: 18px; font-weight: 640; letter-spacing: -.02em; } main { animation: rise .8s .15s cubic-bezier(.2, .8, .2, 1) both; }
-h1 { font-size: clamp(40px, 3.9vw, 60px); font-weight: 600; font-stretch: 112%; letter-spacing: -.055em; line-height: .92; margin: 0 0 clamp(24px, 4vh, 38px) -.04em; white-space: nowrap; }
+h1 { font-size: clamp(40px, 3.9vw, 60px); font-weight: 600; font-stretch: 112%; letter-spacing: -.055em; line-height: .92; margin: 0 0 clamp(24px, 4vh, 38px) -.04em; text-wrap: balance; }
+.who { display: flex; align-items: center; gap: 16px; } .who img { flex: none; width: 84px; height: 84px; border-radius: 50%; } .who p { margin: 0 0 8px; font-size: 15.5px; } .who button { font: inherit; font-size: 15.5px; font-weight: 600; color: var(--text); background: none; border: 1px solid var(--edge); border-radius: var(--r); padding: 8px 14px; cursor: pointer; } .who button:hover { background: var(--text); color: var(--ink); }
 form { display: grid; gap: 18px; margin: 0; } .subtitle, .pf-v5-c-form__label-required { display: none; }
 
 /* fields and buttons: one height, one corner, thin edges, the name of each field above it */

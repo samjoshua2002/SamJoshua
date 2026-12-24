@@ -1,6 +1,6 @@
 // The line to the small server that referees friend games. Without a server address the site simply does not offer them.
 export const SERVER = (import.meta.env.VITE_PLAY_SERVER ?? (import.meta.env.DEV ? 'http://localhost:5190' : '')).replace(/\/$/, ''), online = !!SERVER;
-const WHY = { full: 'Someone else is already playing this game.', gone: 'This game no longer exists. Ask for a new link.', busy: 'Too many games at once. Try again in a minute.', bad: 'The server did not understand that.' };
+const WHY = { full: 'Someone else is already playing this game.', gone: 'That game is not there any more.', busy: 'Too many games at once. Try again in a minute.', bad: 'The server did not understand that.' };
 async function call(path, { method = 'GET', body, token } = {}) {
   const stop = AbortSignal.timeout(9000); let r; try { r = await fetch(SERVER + path, { method, signal: stop, headers: { ...(body && { 'content-type': 'application/json' }), ...(token && { authorization: 'Bearer ' + token }) }, ...(body && { body: JSON.stringify(body) }) }); } catch { throw new Error('The game server cannot be reached right now.'); }
   const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(WHY[d.error] ?? 'The game server had a problem.'), { code: d.error }); return d;

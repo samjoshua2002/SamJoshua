@@ -2,7 +2,7 @@
 import { parse, play, fromUci } from './rules.js';
 import { BOTS, choose, opening } from './bots.js';
 const FISH = '/engine/stockfish-19-lite-single.js', knows = v => v === 'standard' || v === 'chess960';
-export const LEVELS = [null, { name: 'Just learning', depth: 1 }, { name: 'Beginner', depth: 2 }, { name: 'Casual', to: 4, ms: 120, depth: 2 }, { name: 'Club player', to: 6, ms: 200, depth: 3 }, { name: 'Strong club player', to: 9, ms: 300, depth: 4 }, { name: 'Expert', to: 12, ms: 450, depth: 9 }, { name: 'Master', to: 16, ms: 800, depth: 12 }, { name: 'Full strength', to: 24, ms: 1400, depth: 20 }];
+export const LEVELS = [null, { name: 'Just learning', depth: 1 }, { name: 'Beginner', depth: 2 }, { name: 'Casual', to: 4, ms: 120, depth: 2 }, { name: 'Club player', to: 6, ms: 200, depth: 3 }, { name: 'Strong club player', to: 9, ms: 300, depth: 4 }, { name: 'Expert', to: 12, ms: 450, depth: 9 }, { name: 'Master', to: 16, ms: 800, depth: 12 }, { name: 'Full strength', to: 24, ms: 1400, depth: 20 }, { name: 'Beginner with claws', depth: 1 }, { name: 'Casual', to: 3, ms: 100, depth: 2 }, { name: 'Casual, and hungry', to: 5, ms: 150, depth: 2 }, { name: 'Club player', to: 7, ms: 240, depth: 3 }, { name: 'Strong club player', to: 10, ms: 350, depth: 5 }, { name: 'Expert', to: 13, ms: 550, depth: 10 }, { name: 'Says he is average', to: 17, ms: 900, depth: 12 }];
 let bot = null, count = 0; const waiting = new Map();
 function small(q) { if (!bot) { bot = new Worker(new URL('./bot.worker.js', import.meta.url), { type: 'module' }); bot.onmessage = e => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); }; bot.onerror = () => { for (const f of waiting.values()) f({ uci: null, error: 'The small player stopped.' }); waiting.clear(); bot = null; }; } const id = ++count; return new Promise(r => { waiting.set(id, r); bot.postMessage({ id, ...q }); }); }
 
@@ -24,7 +24,7 @@ export async function reply({ variant, fen, line, level, left = Infinity }) {
   const l = LEVELS[level], bot = BOTS[level], cap = Math.max(40, Math.min(l.ms ?? 400, left / 30)); let pos = parse(fen, variant); for (const u of line) { const m = fromUci(pos, u); if (!m) break; pos = play(pos, m); }
   if (variant === 'standard' && line.length < 12) { const u = opening(bot, line); if (u && fromUci(pos, u)) return { uci: u, known: true }; }
   let r = null; if (knows(variant) && l.to) try { r = await big({ variant, fen, line, lines: bot.noise ? 8 : 1, go: `go depth ${l.to} movetime ${Math.round(cap)}` }); if (!r.uci) r = null; } catch (e) { console.warn(e); }
-  r ??= await small({ variant, fen, line, depth: l.depth, noise: bot.noise ? 1 : 0, all: bot.noise ? 1 : 0, ms: Math.round(Math.max(40, Math.min(level > 5 ? l.ms * 1.6 : 900, left / 25))) }); if (!r.uci) return r;
+  r ??= await small({ variant, fen, line, depth: l.depth, noise: bot.noise ? 1 : 0, all: bot.noise ? 1 : 0, ms: Math.round(Math.max(40, Math.min(l.depth > 8 ? l.ms * 1.6 : 900, left / 25))) }); if (!r.uci) return r;
   const list = (r.all ?? []).filter(Boolean).map(x => ({ m: fromUci(pos, x.uci), uci: x.uci, v: worth(x) })).filter(x => x.m), pick = list.length > 1 ? choose(bot, pos, list) : null; return { uci: pick?.uci ?? r.uci, best: r.best ?? r.uci, v: worth(r) };
 }
 /** What the position is worth: { cp } or { mate } from White's side, with the best move. */

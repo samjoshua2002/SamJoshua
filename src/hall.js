@@ -32,10 +32,8 @@ export function makeHall({ GEO, white, black, lite, half }) {
   const edge = new THREE.Group(), glowM = new THREE.MeshBasicMaterial({ color: '#000' }); for (let i = 0; i < 4; i++) { const strip = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + .1, .07, .07).translate(0, TABLE + .09, half), glowM); strip.rotation.y = i * PI / 2; edge.add(strip); }
   const spill = new THREE.Mesh(new THREE.PlaneGeometry(half * 5, half * 5).rotateX(-PI / 2).translate(0, TABLE + .012, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, half_: { value: half } }, vertexShader: 'varying vec3 w; void main() { w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec3 w; uniform float k, half_; void main() { vec2 q = abs(w.xz) - half_; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); float g = (.9 * exp(-d * 2.6) + .2 * exp(-d * .62)) * step(0., d); gl_FragColor = vec4(vec3(1., .34, .035) * g * k, 1.); }' }));
-  // a small warm lamp at the foot of every other fin: out of focus they open into soft discs
-  const lampM = new THREE.InstancedMesh(new THREE.SphereGeometry(.36, 12, 8), new THREE.MeshBasicMaterial(), FINS / 2); for (let i = 0; i < FINS / 2; i++) { const a = i * 2 * step; m.position.set(Math.sin(a) * (R - 4.6), TABLE + .9 + (i % 3) * .5, Math.cos(a) * (R - 4.6)); m.rotation.set(0, 0, 0); m.updateMatrix(); lampM.setMatrixAt(i, m.matrix); lampM.setColorAt(i, c.setScalar(0)); } lampM.frustumCulled = false; above.add(lampM);
   // the floor is a dark sheet over a copy of the hall hanging upside down below it: that is its reflection
-  const below = above.clone(); below.scale.y = -1; below.position.y = 2 * TABLE; below.traverse(o => { o.castShadow = o.receiveShadow = false; if (o.isInstancedMesh && o.instanceColor) o.instanceColor = o.count === FINS ? panels.instanceColor : lampM.instanceColor; });
+  const below = above.clone(); below.scale.y = -1; below.position.y = 2 * TABLE; below.traverse(o => { o.castShadow = o.receiveShadow = false; if (o.isInstancedMesh && o.instanceColor) o.instanceColor = panels.instanceColor; });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 5, 96).rotateX(-PI / 2).translate(0, TABLE, 0), new THREE.MeshStandardMaterial({ color: '#0d0d0d', roughness: .5, transparent: true })); floor.receiveShadow = true; floor.renderOrder = -1;
   floor.material.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
@@ -50,7 +48,7 @@ export function makeHall({ GEO, white, black, lite, half }) {
     group, below, floor, spill, edge, sun,
     /** Panels come on one after another, from the lamps' own clock; then the light around the board, which breathes slowly with `t`. */
     update(lit, p, t) {
-      let sum = 0; for (let i = 0; i < FINS; i++) { const k = lit[(i * 7) % lit.length] ?? 1; sum += k; panels.setColorAt(i, c.setScalar(.012 + 1.25 * k * side[i])); } const mean = sum / FINS; if (mean !== was) { panels.instanceColor.needsUpdate = lampM.instanceColor.needsUpdate = true; for (let i = 0; i < FINS / 2; i++) lampM.setColorAt(i, c.set('#ffa44a').multiplyScalar(14 * (lit[(i * 5) % lit.length] ?? 1))); was = mean; }
+      let sum = 0; for (let i = 0; i < FINS; i++) { const k = lit[(i * 7) % lit.length] ?? 1; sum += k; panels.setColorAt(i, c.setScalar(.012 + 1.25 * k * side[i])); } const mean = sum / FINS; if (mean !== was) { panels.instanceColor.needsUpdate = true; was = mean; }
 const glow = p * (1 + .12 * Math.sin(t * .8)); glowM.color.set('#ff9d2e').multiplyScalar(.02 + 6 * glow); spill.material.uniforms.k.value = 1.1 * glow; return mean * .3;
     },
   };

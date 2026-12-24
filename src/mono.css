@@ -13,7 +13,8 @@
 [data-theme=mono] .decor { display: none; }
 [data-theme=mono] .piece { filter: drop-shadow(0 12px 12px rgba(0, 0, 0, .3)); }
 [data-theme=mono] :is(#skills > .wrap > h2, #projects .head) { color: #0b0b0b; }
-[data-theme=mono] header, [data-theme=mono] #music { background: #121212; }
+[data-theme=mono] :is(nav, #music) { background: #121212; } [data-theme=mono] nav a { color: #c4c4c4; } [data-theme=mono] nav a[aria-current] { background: #fff; color: #0b0b0b; }
+[data-theme=mono] :is(.deal, .g-tabs) { --tone: #ffb04d; } [data-theme=mono] #play .streak { color: #0b0b0b; }
 
 /* the panels: white ones carry the shade themselves, black ones carry a white picture */
 [data-theme=mono] :is(.paper, .lamp2) { --ground: #fff; } [data-theme=mono] :is(.night, .pond) { --ground: #000; } [data-theme=mono] .bronze { --ground: #0c0c0c; } [data-theme=mono] .lamp { --ground: #1b1b1b; }
@@ -37,10 +38,8 @@
 [data-theme=mono] .last { background: rgba(255, 176, 77, .62); } [data-theme=mono] .marks .pick { background: rgba(255, 150, 30, .8); }
 [data-theme=mono] .check { background: radial-gradient(circle, #000 20%, rgba(0, 0, 0, .25) 72%); }
 [data-theme=mono] .on-deep { color: #f4f4f4; } [data-theme=mono] .on-pale { color: #4a4a4a; }
-[data-theme=mono] #play { --deep: #0c0c0c; --up: #212121; --line: #3d3d3d; } [data-theme=mono] .mine-of { --won: #ffb04d; --drawn: #fff; --lost: #5a5a5a; }
-[data-theme=mono] .sheet-of { box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .5); }
-[data-theme=mono] .card.lamp { --tone: #ffb04d; } [data-theme=mono] .card.paper { --tone: #fff; } [data-theme=mono] .card.pond { --tone: #2b2b2b; } [data-theme=mono] .card.bronze { --tone: #1a1a1a; } [data-theme=mono] .card.night { --tone: #000; }
-[data-theme=mono] #play .main:hover { background: #d2d2d2; }
+[data-theme=mono] #play[data-on=recap] { --deep: #0c0c0c; --up: #212121; --line: #3d3d3d; } [data-theme=mono] .mine-of { --won: #ffb04d; --drawn: #fff; --lost: #5a5a5a; }
 [data-theme=mono] .streak { background: #ffb04d; } [data-theme=mono] .weeks i { background: #ffcb8b; } [data-theme=mono] .weeks .s1 { background: #a0a0a0; } [data-theme=mono] .weeks .s2 { background: #5a5a5a; } [data-theme=mono] .weeks .s3 { background: #000; } [data-theme=mono] .weeks .yet { background: none; }
-@media (max-aspect-ratio: 9/10) { [data-theme=mono] header { background: none; } [data-theme=mono] :is(.name, .tools) { background: #121212; } [data-theme=mono] nav { box-shadow: 0 0 0 4px #121212, 0 14px 34px rgba(0, 0, 0, .4); } [data-theme=mono] nav a:nth-child(n) { background: #f2f2f2; color: #0b0b0b; } [data-theme=mono] nav a:nth-child(even) { background: #3a3a3a; color: #fff; } }
 @media (max-width: 760px) { [data-theme=mono] .words { max-width: none; } }
+@media (max-aspect-ratio: 9/10) { [data-theme=mono] #contact { background: #ffb04d !important; } [data-theme=mono] #contact h2 { background: none; } [data-theme=mono] .field.tall { background: repeating-conic-gradient(#6d6d6d 0 25%, #ececec 0 50%) 0 0 / 25% 25%; } }
+[data-theme=mono] .ground-of div { background-image: repeating-conic-gradient(rgba(0, 0, 0, .075) 0 25%, transparent 0 50%); } [data-theme=mono] .ground-of i { background: #ffb04d; }

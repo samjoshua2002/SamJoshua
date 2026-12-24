@@ -5,10 +5,14 @@ import { ending, clockName, speed } from './match.js';
 import { reply, judge, quit, LEVELS } from './engine.js';
 import { BOTS, line as words_, lesson } from './bots.js';
 import { openingOf } from './openings.js';
-import { face, GROUND } from './faces.js';
+import { avatar } from './avatar.js';
+import { face, ground } from './faces.js';
 import { coach as askCoach } from './net.js';
 import { buzz, hold, soft } from '../touch.js';
 import { badge, chance, comment, grade, summary, through, KINDS } from './review.js';
+
+/** The pictures on the buttons under the board. */
+const PIC = { back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5 4 9.500 8.500 14M4.500 9.500H14a5 5 0 0 1 0 10h-3.500"/></svg>', draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.500 7.500 4v7M17.500 5l-11 14.500M14 15.200a2.600 2.600 0 1 1 4.700 1.500L14 21h5.500"/></svg>', resign: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 .8c4.500-2.300 7.500 2.300 12.500 0v9c-5 2.300-8-2.300-12.500 0"/></svg>', hello: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 5h13A1.800 1.800 0 0 1 20.300 6.800v8.400a1.800 1.800 0 0 1-1.800 1.800H11l-4.500 3.500V17h-1a1.800 1.800 0 0 1-1.800-1.800V6.800A1.800 1.800 0 0 1 5.500 5zM8.500 11h.01M12 11h.01M15.500 11h.01"/></svg>' };
 
 const WORDS = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen'], HOUR = 36e5, wait = ms => new Promise(r => setTimeout(r, ms));
 const two = n => String(n).padStart(2, '0'), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -37,7 +41,7 @@ export function makeTable(host, g, ui) {
   const other = () => g.me === 2 ? null : g.names[g.me > 0 ? 1 : 0], thinking = () => g.foe.kind === 'computer' && !g.match.result && g.match.turn !== g.me;
 
   // ------------------------------------------------ the coach, and a badge on every move
-  const paintFace = (el, name) => { const u = face(name), im = el.firstChild; if (im.getAttribute('src') !== u) im.src = u; el.style.background = GROUND[name]; };
+  const paintFace = (el, name) => { const u = face(name), im = el.firstChild; if (im.getAttribute('src') !== u) im.src = u; el.style.background = ground(name); };
   /** Badges and coaching hint at how good a position is. Against a friend they are there only when both said yes. */
   const fair = () => !g.old && (g.foe.kind !== 'friend' || g.coached === 2), coach = () => fair() || (review && whole) ? ui.coach() : null, mineToo = n => g.me === 2 || g.match.line[n - 1]?.pos.turn === -g.me;
   /** The engine's view after move n, asked for once and kept. */
@@ -64,7 +68,7 @@ export function makeTable(host, g, ui) {
   function people() {
     const b = pos().b, first = g.match.first.b, have = new Map(); for (const p of b) have.set(p, (have.get(p) ?? 0) + 1); const lost = side => [Q, R, B, N, P].flatMap(p => Array(Math.max(0, first.filter(x => x === p * side).length - (have.get(p * side) ?? 0))).fill(p * side)), plain = !pos().pocket && g.match.variant !== 'horde', up = material(b);
     for (const w of ['far', 'near']) {
-      const s = sideOf(w), el = strips[w], ahead = up * s, now = !g.match.result && g.match.turn === s; el.querySelector('.side').className = `side ${s > 0 ? 'pale' : 'deep'}`; const mug = el.querySelector('.mug'), isBot = bot && s === -g.me; mug.hidden = !isBot; if (isBot) { paintFace(mug, bot.name); } el.querySelector('b').textContent = g.names[s > 0 ? 0 : 1]; el.classList.toggle('now', now); el.classList.toggle('away', g.here ? !g.here[s > 0 ? 0 : 1] : false);
+      const s = sideOf(w), el = strips[w], ahead = up * s, now = !g.match.result && g.match.turn === s; el.querySelector('.side').className = `side ${s > 0 ? 'pale' : 'deep'}`; const mug = el.querySelector('.mug'), isBot = bot && s === -g.me; mug.hidden = g.foe.kind === 'local'; if (isBot) paintFace(mug, bot.name); else if (!mug.hidden) { mug.style.background = 'none'; mug.firstChild.src = avatar(g.names[s > 0 ? 0 : 1]); } el.querySelector('b').textContent = g.names[s > 0 ? 0 : 1]; el.classList.toggle('now', now); el.classList.toggle('away', g.here ? !g.here[s > 0 ? 0 : 1] : false);
       const checks = pos().variant === 'threeCheck' ? `<em>${pos().checks[s > 0 ? 0 : 1]} of 3 checks</em>` : ''; el.querySelector('.taken').innerHTML = bubble[s] ? `<em>${esc(bubble[s])}</em>` : checks || (plain ? lost(-s).map(p => `<img src="${pieceUrl(p)}" alt="">`).join('') + (ahead > 0 && pos().variant !== 'antichess' ? `<em>+${ahead}</em>` : '') : '');
     }
     tick();
@@ -97,12 +101,12 @@ export function makeTable(host, g, ui) {
     if (told.textContent !== t) told.textContent = t; told.classList.toggle('big', !!r && live()); told.classList.toggle('talk', plain); tutor.hidden = !who || (!!r && live()); if (who) paintFace(tutor, who); want.hidden = !!who || !!r || !!g.old || !!review || !!g.coached; buttons();
   }
   function buttons() {
-    const m = g.match, b = (k, t, main) => `<button data-do="${k}"${main ? ' class="main"' : ''}>${t}</button>`, mine_ = g.me !== 2, friend = g.foe.kind === 'friend'; let h;
+    const m = g.match, pic = (k, t) => `<button data-do="${k}" title="${t}">${PIC[k]}<span>${t}</span></button>`, b = (k, t, main) => `<button data-do="${k}"${main ? ' class="main"' : ''}>${t}</button>`, mine_ = g.me !== 2, friend = g.foe.kind === 'friend'; let h;
     if (asking) h = b('yes', asking.yes, true) + b('no', 'No');
     else if (m.result) h = (g.old || (review && !live()) ? '' : b('rematch', friend ? (g.wants === g.me ? 'Waiting for a yes' : g.wants ? 'Accept the rematch' : 'Rematch') : 'Play again', !review)) + (review ? whole ? live() ? b('walk', 'Step through it', true) : b('last', 'Summary', true) : '' : b('review', 'Review', !!g.old)) + b('share', 'Share') + b('fresh', 'New game');
     else if (!live()) h = b('live', 'Back to the game', true);
     else if (friend && g.coached === -g.me) h = b('coach', 'Turn them on', true) + b('nocoach', 'No thanks'); else if (friend && m.offer === -g.me) h = b('draw', 'Accept', true) + b('nodraw', 'Play on'); else if (friend && m.ask === -g.me) h = b('back', 'Let them', true) + b('noback', 'No');
-    else h = (friend ? (m.ply && m.ask !== g.me ? b('back', 'Take back') : '') : m.ply ? b('back', 'Take back') : '') + (m.claimable && (!mine_ || m.turn === g.me) ? b('claim', 'Claim a draw') : m.offer === g.me ? '' : b('draw', mine_ ? 'Offer draw' : 'Agree a draw')) + b('resign', 'Resign') + (friend ? b('hello', 'Hello') : '');
+    else h = (friend ? (m.ply && m.ask !== g.me ? pic('back', 'Take back') : '') : m.ply ? pic('back', 'Take back') : '') + (m.claimable && (!mine_ || m.turn === g.me) ? b('claim', 'Claim a draw') : m.offer === g.me ? '' : pic('draw', mine_ ? 'Offer draw' : 'Agree a draw')) + pic('resign', 'Resign') + (friend ? pic('hello', 'Hello') : ''); acts.classList.toggle('bare', !asking && h.includes('data-do="resign"'));
     h += '<span class="steps">' + [['first', 'First position', 'm17 6-6 6 6 6M7 6v12'], ['prev', 'One move back', 'm15 6-6 6 6 6'], ['next', 'One move forward', 'm9 6 6 6-6 6'], ['last', 'Latest position', 'm7 6 6 6-6 6M17 6v12'], ['flip', 'Turn the board', 'M7 4v15m0 0-3-3m3 3 3-3M17 20V5m0 0-3 3m3-3 3 3']].map(([k, t, d]) => `<button data-do="${k}" aria-label="${t}" title="${t}"${(k === 'first' || k === 'prev') && !at || (k === 'next' || k === 'last') && live() ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join('') + '</span>';
     if (acts.was !== h) { const had = acts.contains(document.activeElement) ? document.activeElement.dataset.do : null; acts.was = h; acts.innerHTML = h; if (had) (acts.querySelector(`[data-do=${had}]:not([disabled])`) ?? acts.querySelector('button:not([disabled])'))?.focus({ preventScroll: true }); }
   }

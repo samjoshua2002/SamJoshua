@@ -30,11 +30,10 @@ function measure() {
   for (const el of $$('canvas[data-fx]')) fxAt.set(el, { top: place(el), h: el.offsetHeight });
   says = $$('[data-in]').map(el => ({ el, id: el.closest('.scene').id, a: +el.dataset.in, b: +el.dataset.out, o: null }));
 }
-// the menu marks the section you are in; on a phone a pawn hops there
-const tabs = $$('nav a'), walker = $('.walker'); let marks = [], here = -2;
+// the menu marks the section you are in, and makes room while you scroll down
+const tabs = $$('nav a'), head = $('header'); let marks = [], here = -2, lastY = 0;
 function follow(y) {
-  document.documentElement.classList.toggle('home', y > marks[3] - H * .35); const n = marks.findLastIndex(t => y + H * .5 >= t); if (n === here) return; const from = here; here = n; tabs.forEach((a, i) => i === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); walker.classList.toggle('on', n >= 0); if (n < 0) return;
-  const to = `translateX(${n * 100}%)`; walker.style.transform = to; if (from >= 0 && !still) walker.animate([{ transform: `translateX(${from * 100}%)`, easing: 'cubic-bezier(.2, .6, .5, 1)' }, { transform: `translate(${(from + n) * 50}%, -26px)`, easing: 'cubic-bezier(.5, 0, .8, .4)' }, { transform: to }], 420);
+  if (Math.abs(y - lastY) > 6) { head.classList.toggle('away', y > lastY && y > H * .6); lastY = y; } const n = marks.findLastIndex(t => y + H * .5 >= t); if (n === here) return; here = n; tabs.forEach((a, i) => i === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
 }
 /** The page itself scrolls like any page. Only the layers inside the drawings slide against each other, each along one straight line. */
 function parallax(y) {

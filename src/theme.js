@@ -4,6 +4,8 @@ const root = globalThis.document?.documentElement, told = [];
 export const mono = () => root?.dataset.theme === 'mono';
 /** Runs `fn` after every change of theme. */
 export const onTheme = fn => told.push(fn);
+/** A colour as the theme that is on shows it. */
+export const shade = h => { if (!mono() || !/^#[\da-f]{6}$/i.test(h ?? '')) return h; const t = tone(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))); return `rgb(${t} ${t} ${t})`; };
 /** The address of a piece's picture in the theme that is on. The part after # remembers which paint it stands for, so it can be turned back. */
 export const skin = u => !mono() ? u.replace('/ending/mono-', '/ending/colour-').replace(/\/mono\/(\w+)-(?:white|black|wood)\.webp#(\w+)/, '/$1-$2.webp').replace('/mono/turn/', '/turn/').replace(/\/mono\/(\w\w\.svg)/, '/flat/$1')
   : u.includes('/mono/') ? u : u.replace('/ending/colour-', '/ending/mono-').replace(/\/pieces\/(\w+)-(amber|ivory|jade|umber)\.webp/, (_, k, p) => `/pieces/mono/${k}-${p === 'umber' ? 'black' : p === 'amber' ? 'wood' : 'white'}.webp#${p}`).replace('/pieces/turn/', '/pieces/mono/turn/').replace('/pieces/flat/', '/pieces/mono/');
