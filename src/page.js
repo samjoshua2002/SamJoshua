@@ -55,6 +55,6 @@ export const page = () => `${defs()}
   <section id="mate" class="scene" style="--h:330"><div class="view"><div class="words" data-in=".5" data-out="2"><h2 class="turn">One move left</h2><p class="lead told">The king has nowhere to go. You finish it.</p><button class="play">Move the queen</button></div></div></section>
 
   <section id="contact"><div class="wrap"><p class="lead">If you have something to build, write to me. If you came to play, push a pawn.</p><p class="mail">${link([contact.email, 'mailto:' + contact.email])}</p>${links(contact.links).replace('</p>', '<button class="copy-it" data-text="' + contact.email + '">Copy the address</button></p>')}</div>${ending()}
-    <ul class="note" aria-label="Credits"><li>Game by Gioachino Greco, 1620</li><li>Computer player by <a href="/engine/README.txt">Stockfish</a></li><li>Puzzles from <a href="https://lichess.org/training" target="_blank" rel="noopener">Lichess</a></li><li>Piano by <a href="/piano/LICENCE.txt">Alexander Holm</a></li></ul></section>
+    <ul class="note" aria-label="Credits"><li>Game by Gioachino Greco, 1620</li><li>Computer player by <a href="/engine/README.txt">Stockfish</a></li><li>Puzzles from <a href="https://lichess.org/training" target="_blank" rel="noopener">Lichess</a></li><li>Music by HOYO-MiX, piano by <a href="/piano/LICENCE.txt">Alexander Holm</a></li></ul></section>
 </main>
 <footer class="bar"><span class="score" aria-hidden="true"></span></footer>`;
