@@ -38,6 +38,7 @@
 .rig[data-do=cap] { & .arm { translate: 166px 78px; rotate: -10deg; } & .hd, & .hb { transform: translateY(6px) rotate(6deg); } } .rig[data-do=swipe] { & .arm { translate: 96px 176px; rotate: -30deg; } & .swing { animation: swipe .36s ease-in-out infinite alternate; } } @keyframes swipe { from { transform: translateX(-40px) rotate(-18deg); } to { transform: translateX(54px) rotate(20deg); } }
 .rig[data-name=Stockfish]:is([data-do=hello], [data-do=joy], [data-do=reach]) .all { animation: swim .8s ease-in-out infinite; }
 /* comic effects */
+.rig.is-round { overflow: visible; }
 .rig :is(.fx, .flush, .gloom) { opacity: 0; transition: opacity .16s; } .rig .fx { transform-origin: 120px 112px; }
 .rig:is([data-do=wow], [data-do=scare], [data-do=slash], [data-do=dash]) .rush { opacity: 1; animation: rush .16s steps(2) infinite; } @keyframes rush { from { transform: rotate(0) scale(1); } to { transform: rotate(9deg) scale(1.08); } }
 .rig:is([data-do=menace], [data-do=mad], [data-do=guard]) .doom { opacity: 1; } .rig .doom path { transform-origin: 120px 240px; animation: flame .5s ease-in-out infinite alternate; } .rig .doom path:last-child { animation-duration: .34s; } @keyframes flame { from { transform: scaleY(.86) skewX(-3deg); } to { transform: scaleY(1.12) skewX(3deg); } }
