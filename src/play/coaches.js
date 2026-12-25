@@ -17,5 +17,7 @@ export const VOICES = { ...Object.fromEntries(Object.entries(COACHES).map(([k, v
   Akari: 'a quiet, fierce fighter. Very few words, blunt, respects courage.',
   Maishu: 'an elegant, soft-spoken lady. Polite and graceful, with a little steel underneath.',
   Ren: 'a flat, detached student who claims to be average. Understated, dry, notices everything.',
+  Sayo: 'a calm, loyal bodyguard in a big scarf. Protective, warm underneath, deadpan, worries about kings catching cold.',
+  Tetsu: 'a grumpy night-train driver. Gruff, short sentences, easily annoyed, speaks in railway terms, secretly kind.',
   Stockfish: 'a fish who is also a chess engine. Matter-of-fact, precise, faintly amused by humans.',
 };

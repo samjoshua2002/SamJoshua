@@ -33,13 +33,14 @@ export function facts(d) {
 }
 /** The messages for the model. */
 export const brief = (coach, f, rival = false) => [{ role: 'system', content: `${rival ? `You are ${coach}, playing chess against the player and talking to them across the board. In the facts, "the opponent" is you: say "I" and "my" for that side. You are fair and honest about their moves.` : `You are ${coach}, a chess coach sitting next to the player.`} You are ${VOICES[coach]}
-Say one short sentence about the move, 16 words at most, written to the player as "you".
+Talk like a real person across a table, not like a commentator: contractions, small reactions ("ooh", "wait", "hmm"), teasing, a joke or a silly comparison that fits who you are. Be funny when you can and never mean.
+Say one or two short sentences, 16 words and 90 letters at most in all, written to the player as "you". React first, then the chess.
 Use only the facts given. Never add a move, square, threat or evaluation that is not in them. Never use the words pin, fork or skewer unless a fact does. Say why the move is good or bad when the facts show it.
-Name pieces and squares in words ("knight to f3"), never in notation like Nf3. No numbers for evaluation, no lists, no emoji, no quotation marks, no greeting. Do not open with the same stock praise each time.` }, { role: 'user', content: f.join('\n') }];
+Name pieces and squares in words ("knight to f3"), never in notation like Nf3. No numbers for evaluation, no lists, no emoji, no quotation marks, no greeting. Never start with "Great move", "Nice" or other stock praise.` }, { role: 'user', content: f.join('\n') }];
 /** The first sentences that fit in four lines on a phone. */
 export const brisk = (t, most = 130) => { const l = t.match(/[^.!?]+[.!?]+(?=\s|$)|.+$/g) ?? [t]; let s = l[0].trim(); for (const x of l.slice(1)) { if (s.length + x.trim().length + 1 > most) break; s += ' ' + x.trim(); } return s.slice(0, 260); };
 /** Azure's chat model, or null when it is not set up. */
 export function azure(e) {
   if (!e.AZURE_OPENAI_ENDPOINT || !e.AZURE_OPENAI_API_KEY || !e.AZURE_OPENAI_DEPLOYMENT) return null; const url = `${e.AZURE_OPENAI_ENDPOINT.replace(/\/$/, '')}/openai/deployments/${encodeURIComponent(e.AZURE_OPENAI_DEPLOYMENT)}/chat/completions?api-version=${e.AZURE_OPENAI_API_VERSION || '2024-10-21'}`;
-  return async messages => { const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'content-type': 'application/json', 'api-key': e.AZURE_OPENAI_API_KEY }, body: JSON.stringify({ messages, max_completion_tokens: 120, temperature: .8 }) }); if (!r.ok) throw new Error(`Azure answered ${r.status}`); const t = (await r.json()).choices?.[0]?.message?.content?.trim(); if (!t) throw new Error('Azure said nothing'); return brisk(t.replace(/^["“]|["”]$/g, '')); };
+  return async messages => { const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'content-type': 'application/json', 'api-key': e.AZURE_OPENAI_API_KEY }, body: JSON.stringify({ messages, max_completion_tokens: 120, temperature: 1 }) }); if (!r.ok) throw new Error(`Azure answered ${r.status}`); const t = (await r.json()).choices?.[0]?.message?.content?.trim(); if (!t) throw new Error('Azure said nothing'); return brisk(t.replace(/^["“]|["”]$/g, '')); };
 }

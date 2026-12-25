@@ -19,7 +19,7 @@ export async function makeWorld(canvas, { still }) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false;
   const stage = await makeStage(renderer, { lite }), film = makeFilm(renderer, { taps: lite ? 22 : 36, samples: lite ? 2 : 4, lite }), { cam } = stage, queen = PLAYS[LAST - 1].before.indexOf('f6'), king = PLAYS[LAST - 1].victim;
   // the moments something is put down
-  const HEARD = PLAYS.flatMap(p => p.mate ? [[p.t0 + p.land - .12, 'down', 1], [p.t0 + p.down - .5, 'mate', 1]] : [[p.t0 + p.land - .14, 'down', .85], ...(p.tray ? [[p.t0 + p.down - .16, 'aside', .8]] : []), ...(p.movers.length > 1 ? [[p.t0 + p.dur - .14, 'down', .85]] : [])]).sort((a, b) => a[0] - b[0]);
+  const HEARD = PLAYS.flatMap(p => p.mate ? [[p.t0 + p.land - .12, 'down', 1], [p.t0 + p.down - .5, 'mate', 1]] : [[p.t0 + p.land - .14, 'down', .85], ...(p.tray ? [[p.t0 + p.down - .16, 'take', .8]] : []), ...(p.movers.length > 1 ? [[p.t0 + p.dur - .14, 'down', .85]] : [])]).sort((a, b) => a[0] - b[0]);
 
   let W = 1, H = 1, quality = 1, refit = true, time = 0, pace = 0, now = null, clock = 0, flown = null, roll = 0, focus = 30, slow = 0, n = 0, easy = 0, raises = 2, drops = 0, base = 0, locked = false, hold = null, dawn = still ? DAWN.end : 0, shot = still ? 1 : 0, haste = 1; const lit = new Float32Array(LANTERNS.length);
   const F = new Float64Array(N), P = new THREE.Vector3(), L = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), foc = new THREE.Vector3(), ptr = { x: 0, y: 0, tx: 0, ty: 0 }, ray = new THREE.Raycaster(), at = new THREE.Vector2();
