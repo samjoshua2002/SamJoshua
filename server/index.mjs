@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { Match, goodTime } from '../src/play/match.js';
 import { VARIANTS } from '../src/play/rules.js';
-import { azure, brief, facts } from './coach.mjs';
+import { answer, azure } from './coach.mjs';
 
 const HOUR = 36e5, DAY = 24 * HOUR, list = s => s.split(',').map(x => x.trim()).filter(Boolean);
 export function start({ port = 5190, origins = ['http://localhost:5180'], data = ':memory:', signIn = '', client = 'chess-website', proxy = false, limits = {}, write = null, log = console.log } = {}) {
@@ -21,16 +21,16 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
     CREATE INDEX IF NOT EXISTS by_white ON games (white, touched); CREATE INDEX IF NOT EXISTS by_black ON games (black, touched); CREATE INDEX IF NOT EXISTS by_age ON games (over, touched);
     CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, name TEXT NOT NULL, puzzles TEXT) STRICT;
     CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, yes INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (a, b)) STRICT; CREATE INDEX IF NOT EXISTS by_friend ON friends (b);
-    CREATE TABLE IF NOT EXISTS stars (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (a, b)) STRICT;`);
+    CREATE TABLE IF NOT EXISTS stars (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (a, b)) STRICT;`); if (!db.prepare('PRAGMA table_info(people)').all().some(c => c.name === 'look')) db.exec('ALTER TABLE people ADD COLUMN look TEXT');
   const sql = Object.fromEntries(Object.entries({
     put: 'INSERT INTO games (id, body, white, black, winner, over, touched) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET body = excluded.body, white = excluded.white, black = excluded.black, winner = excluded.winner, over = excluded.over, touched = excluded.touched',
     get: 'SELECT body FROM games WHERE id = ?', live: 'SELECT id FROM games WHERE over = 0', count: 'SELECT count(*) AS n FROM games WHERE over = 0', mine: 'SELECT id, body FROM games WHERE over = 0 AND (white = ?1 OR black = ?1) ORDER BY touched DESC LIMIT 30',
     score: 'SELECT sum((white = ?1 AND winner = 1) OR (black = ?1 AND winner = -1)) AS won, sum((white = ?1 AND winner = -1) OR (black = ?1 AND winner = 1)) AS lost, sum(winner = 0) AS drawn FROM games WHERE over = 1 AND winner IS NOT NULL AND (white = ?1 OR black = ?1)',
-    old: 'DELETE FROM games WHERE (over = 1 AND touched < ?1) OR (over = 0 AND touched < ?2)', meet: 'INSERT INTO people (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name', person: 'SELECT name, puzzles FROM people WHERE id = ?', solve: 'UPDATE people SET puzzles = ? WHERE id = ?',
-    named: 'SELECT id, name FROM people WHERE name = ? COLLATE NOCASE LIMIT 2', ask: 'INSERT OR IGNORE INTO friends (a, b, yes) VALUES (?, ?, 0)', agree: 'UPDATE friends SET yes = 1 WHERE a = ? AND b = ?', part: 'DELETE FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)',
-    friends: 'SELECT p.id AS id, p.name AS name, f.yes AS yes, f.a = ?1 AS mine, EXISTS (SELECT 1 FROM stars s WHERE s.a = ?1 AND s.b = p.id) AS star FROM friends f JOIN people p ON p.id = CASE WHEN f.a = ?1 THEN f.b ELSE f.a END WHERE f.a = ?1 OR f.b = ?1 ORDER BY p.name COLLATE NOCASE LIMIT 200',
+    old: 'DELETE FROM games WHERE (over = 1 AND touched < ?1) OR (over = 0 AND touched < ?2)', meet: 'INSERT INTO people (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name', dress: 'UPDATE people SET look = ? WHERE id = ?', person: 'SELECT name, puzzles, look FROM people WHERE id = ?', solve: 'UPDATE people SET puzzles = ? WHERE id = ?',
+    find: `SELECT id, name, look FROM people WHERE name LIKE ?1 ESCAPE '\\' AND id <> ?2 AND instr(name, '@') = 0 ORDER BY name LIKE ?3 ESCAPE '\\' DESC, length(name), name LIMIT 40`, named: 'SELECT id, name, look FROM people WHERE name = ? COLLATE NOCASE LIMIT 2', ask: 'INSERT OR IGNORE INTO friends (a, b, yes) VALUES (?, ?, 0)', agree: 'UPDATE friends SET yes = 1 WHERE a = ? AND b = ?', part: 'DELETE FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)',
+    friends: 'SELECT p.id AS id, p.name AS name, p.look AS look, f.yes AS yes, f.a = ?1 AS mine, EXISTS (SELECT 1 FROM stars s WHERE s.a = ?1 AND s.b = p.id) AS star FROM friends f JOIN people p ON p.id = CASE WHEN f.a = ?1 THEN f.b ELSE f.a END WHERE f.a = ?1 OR f.b = ?1 ORDER BY p.name COLLATE NOCASE LIMIT 200',
     star: 'INSERT OR IGNORE INTO stars (a, b) VALUES (?, ?)', unstar: 'DELETE FROM stars WHERE a = ? AND b = ?',
-    met: 'SELECT p.id AS id, p.name AS name, max(g.touched) AS at FROM games g JOIN people p ON p.id = CASE WHEN g.white = ?1 THEN g.black ELSE g.white END WHERE (g.white = ?1 OR g.black = ?1) AND g.winner IS NOT NULL AND p.id <> ?1 GROUP BY p.id ORDER BY at DESC LIMIT 20',
+    met: 'SELECT p.id AS id, p.name AS name, p.look AS look, max(g.touched) AS at FROM games g JOIN people p ON p.id = CASE WHEN g.white = ?1 THEN g.black ELSE g.white END WHERE (g.white = ?1 OR g.black = ?1) AND g.winner IS NOT NULL AND p.id <> ?1 GROUP BY p.id ORDER BY at DESC LIMIT 20',
   }).map(([k, v]) => [k, db.prepare(v)]));
 
   // ------------------------------------------------ who is asking
@@ -44,6 +44,8 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
       const me = { id: p.sub, name: tidy(p.preferred_username ?? p.name) }; sql.meet.run(me.id, me.name); return me;
     } catch { return null; }
   }
+  /** The name of one of the site's own characters. The site knows which ones exist; anything else shows as the usual chess piece. */
+  const looks = l => typeof l === 'string' && /^[A-Z][a-z]{1,11}$/.test(l) ? l : null, wears = l => l ? { look: l } : {};
   const tidy = n => (typeof n === 'string' ? n : '').normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Guest';
   const secret = () => randomBytes(24).toString('base64url'), hash = k => createHash('sha256').update(k).digest('hex'), same = (k, h) => typeof k === 'string' && k.length < 100 && !!h && timingSafeEqual(Buffer.from(hash(k)), Buffer.from(h));
 
@@ -60,7 +62,7 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
   const rest = g => { if (!g.sockets.size && (g.match.result || !g.match.running || g.match.time.days)) { clearTimeout(g.timer); if (g.match.time?.days && !g.match.result) watch(g); else tables.delete(g.id); } };
   const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }, tell = (g, m) => { for (const ws of g.sockets) send(ws, m); };
   const here = (g, i) => [...g.sockets].some(ws => ws.side === (i ? -1 : 1));
-  const state = (g, side, key) => ({ t: 'state', id: g.id, you: side, ...(key && { key }), game: g.match.save(), players: g.seats.map((s, i) => s && { name: s.name, member: !!s.sub, here: here(g, i) }), wants: g.wants, coach: g.coach ?? 0, now: Date.now() });
+  const state = (g, side, key) => ({ t: 'state', id: g.id, you: side, ...(key && { key }), game: g.match.save(), players: g.seats.map((s, i) => s && { name: s.name, ...wears(s.look), member: !!s.sub, here: here(g, i) }), wants: g.wants, coach: g.coach ?? 0, now: Date.now() });
   const settle = g => { put(g); watch(g); if (g.match.result) relate(...g.seats.map(s => s?.sub).filter(Boolean)); else news(); for (const ws of g.sockets) send(ws, state(g, ws.side)); };
 
   const DO = {
@@ -70,7 +72,7 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
       put(g); watch(g); tell(g, { t: 'move', uci: i.uci, ply: k.ply, left: i.left, since: k.since, now }); if (k.result) settle(g);
     },
     flag: g => { if (g.match.flag()) settle(g); },
-    resign(g, ws) { const k = g.match; if (k.result) return; if (!g.seats.every(Boolean)) k.end(0, 'aborted'); else k.resign(ws.side); settle(g); },
+    resign(g, ws) { const k = g.match; if (k.result) return; if (!g.seats.every(Boolean)) { k.end(0, 'aborted'); dares = dares.filter(d => d.game !== g.id); news(); } else k.resign(ws.side); settle(g); },
     draw(g, ws, m) { const k = g.match, me = ws.side; if (k.result || !g.seats.every(Boolean)) return; if (k.offer === -me) m.yes ? k.end(0, 'agreed') : k.offer = 0; else if (m.yes && !k.offer && g.asked !== `d${me}${k.ply}`) { k.offer = me; g.asked = `d${me}${k.ply}`; } settle(g); },
     back(g, ws, m) { const k = g.match, me = ws.side; if (k.result || !k.ply) return; if (k.ask === -me) { if (m.yes) k.back(k.turn === k.ask ? Math.min(2, k.ply) : 1); else k.ask = 0; } else if (m.yes && !k.ask && g.asked !== `b${me}${k.ply}`) { k.ask = me; g.asked = `b${me}${k.ply}`; } settle(g); },
     /** Coaches and live badges help a player, so in a friend game both have to want them, and either can end it. */
@@ -83,9 +85,10 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
     },
   };
   async function join(ws, m) {
-    const me = await who(m.token), g = find(m.id); if (!g) return refuse(ws, 'gone'); if (ws.game) return; let side = 0, key = null; g.seats.forEach((s, i) => { if (s && !side && ((me && s.sub === me.id) || same(m.key, s.key))) side = i ? -1 : 1; });
-    if (!side) { const i = g.seats.findIndex(s => !s); if (i < 0 || g.match.result) return refuse(ws, 'full'); key = secret(); g.seats[i] = { name: me?.name ?? tidy(m.name), sub: me?.id ?? null, key: hash(key) }; side = i ? -1 : 1; g.match.since = Date.now(); put(g); }
+    const me = await who(m.token), g = find(m.id); if (ws.readyState !== 1) return; if (!g) return refuse(ws, 'gone'); if (ws.game) return; let side = 0, key = null; g.seats.forEach((s, i) => { if (s && !side && ((me && s.sub === me.id) || same(m.key, s.key))) side = i ? -1 : 1; });
+    if (!side) { const i = g.seats.findIndex(s => !s); if (i < 0 || g.match.result) return refuse(ws, 'full'); key = secret(); g.seats[i] = { name: me?.name ?? tidy(m.name), sub: me?.id ?? null, look: looks(m.look), key: hash(key) }; side = i ? -1 : 1; g.match.since = Date.now(); dares = dares.filter(d => d.game !== g.id); put(g); }
     else if (me) { const s = g.seats[side > 0 ? 0 : 1]; if (!s.sub && !g.seats.some(x => x?.sub === me.id)) { s.sub = me.id; s.name = me.name; put(g); } }
+    if (typeof m.look === 'string') g.seats[side > 0 ? 0 : 1].look = looks(m.look);
     ws.me = me; ws.game = g; ws.side = side; news(); g.sockets.add(ws); watch(g); for (const s of g.sockets) send(s, state(g, s.side, s === ws ? key : null));
   }
   // ------------------------------------------------ the hall: who is here, which games are open, and friends
@@ -93,9 +96,9 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
   /** Tells everyone in the hall how things stand, at most a few times a second. */
   function news() { due ||= setTimeout(() => { due = 0; const on = new Map(); let games = 0; for (const g of tables.values()) if (!g.match.result && g.seats.every(Boolean) && g.sockets.size) games++; for (const ws of wss.clients) if (ws.me && ws.readyState === 1) on.set(ws.me.id, Math.max(on.get(ws.me.id) ?? 1, ws.game && !ws.game.match.result && !ws.game.match.time?.days ? 2 : 1)); for (const ws of hall) greet(ws, on, games); }, 120); due.unref?.(); }
   function greet(ws, on, games) {
-    const id = ws.me?.id, mine = dares.find(d => d.by === ws);
-    send(ws, { t: 'hall', you: ws.me?.name ?? null, people: hall.size, games, seeks: seeks.slice(-60).reverse().map(s => ({ id: s.id, name: s.by.called, member: !!s.by.me, variant: s.variant, time: s.time, colour: s.colour, ...(s.by === ws && { mine: true }) })), dared: mine ? mine.name : null,
-      friends: (ws.friends ?? []).filter(f => f.yes).map(f => ({ id: f.id, name: f.name, on: on.get(f.id) ?? 0, star: !!f.star })), met: (ws.met ?? []).map(f => ({ id: f.id, name: f.name, at: f.at, on: on.get(f.id) ?? 0 })), asks: (ws.friends ?? []).filter(f => !f.yes && !f.mine).map(f => ({ id: f.id, name: f.name })), sent: (ws.friends ?? []).filter(f => !f.yes && f.mine).map(f => ({ id: f.id, name: f.name })), dares: id ? dares.filter(d => d.to === id).map(d => ({ id: d.id, name: d.by.called, variant: d.variant, time: d.time, you: d.colour === 'white' ? -1 : d.colour === 'black' ? 1 : 0 })) : [] });
+    const id = ws.me?.id, mine = dares.find(d => d.by === ws && !d.game);
+    send(ws, { t: 'hall', you: ws.me?.name ?? null, people: hall.size, games, seeks: seeks.slice(-60).reverse().map(s => ({ id: s.id, name: s.by.called, ...wears(s.by.look), member: !!s.by.me, variant: s.variant, time: s.time, colour: s.colour, ...(s.by === ws && { mine: true }) })), dared: mine ? mine.name : null, invited: dares.filter(d => d.by === ws && d.game).map(d => d.name),
+      friends: (ws.friends ?? []).filter(f => f.yes).map(f => ({ id: f.id, name: f.name, ...wears(f.look), on: on.get(f.id) ?? 0, star: !!f.star })), met: (ws.met ?? []).map(f => ({ id: f.id, name: f.name, ...wears(f.look), at: f.at, on: on.get(f.id) ?? 0 })), asks: (ws.friends ?? []).filter(f => !f.yes && !f.mine).map(f => ({ id: f.id, name: f.name, ...wears(f.look) })), sent: (ws.friends ?? []).filter(f => !f.yes && f.mine).map(f => ({ id: f.id, name: f.name, ...wears(f.look) })), dares: id ? dares.filter(d => d.to === id).map(d => ({ id: d.id, name: d.by.called, ...wears(d.by.look), variant: d.variant, time: d.time, you: d.colour === 'white' ? -1 : d.colour === 'black' ? 1 : 0 })) : [] });
   }
   const relate = (...ids) => { for (const ws of hall) if (ws.me && ids.includes(ws.me.id)) know(ws); news(); };
   /** Loads the friends of someone in the hall, and the people they played lately. */
@@ -103,7 +106,7 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
   const free = ws => { seeks = seeks.filter(s => s.by !== ws); dares = dares.filter(d => d.by !== ws); };
   const wish = m => Object.hasOwn(VARIANTS, m.variant) && goodTime(m.time ?? null) ? { variant: m.variant, time: m.time ? m.time.days ? { days: m.time.days } : { base: m.time.base, inc: m.time.inc } : null, colour: ['white', 'black'].includes(m.colour) ? m.colour : 'either' } : null;
   /** Seats two people at a new table. The colour is the one the first of them asked for. */
-  function pair(a, b, w) { const i = w.colour === 'white' ? 0 : w.colour === 'black' ? 1 : randomBytes(1)[0] & 1, keys = [secret(), secret()], seat = (ws, k) => ({ name: ws.called, sub: ws.me?.id ?? null, key: hash(k) }), seats = []; seats[i] = seat(a, keys[i]); seats[1 - i] = seat(b, keys[1 - i]); const g = make({ variant: w.variant, time: w.time, seats }); watch(g); free(a); free(b); send(a, { t: 'start', id: g.id, key: keys[i], with: b.called }); send(b, { t: 'start', id: g.id, key: keys[1 - i], with: a.called }); news(); }
+  function pair(a, b, w) { const i = w.colour === 'white' ? 0 : w.colour === 'black' ? 1 : randomBytes(1)[0] & 1, keys = [secret(), secret()], seat = (ws, k) => ({ name: ws.called, sub: ws.me?.id ?? null, look: ws.look, key: hash(k) }), seats = []; seats[i] = seat(a, keys[i]); seats[1 - i] = seat(b, keys[1 - i]); const g = make({ variant: w.variant, time: w.time, seats }); watch(g); free(a); free(b); send(a, { t: 'start', id: g.id, key: keys[i], with: b.called }); send(b, { t: 'start', id: g.id, key: keys[1 - i], with: a.called }); news(); }
   const same2 = (a, b) => a === b || (a.me && a.me.id === b.me?.id), room = () => sql.count.get().n < LIMIT.live, sorry = (ws, why) => send(ws, { t: 'sorry', why });
   const HALL = {
     seek(ws, m) { const w = wish(m); if (!w) return sorry(ws, 'bad'); if (!room() || !bump('s' + (ws.me?.id ?? ws.ip), LIMIT.made * 4, HOUR)) return sorry(ws, 'busy'); free(ws); const s = seeks.find(s => !same2(s.by, ws) && s.variant === w.variant && JSON.stringify(s.time) === JSON.stringify(w.time) && (s.colour === 'either' || w.colour === 'either' || s.colour !== w.colour)); if (s) return s.colour === 'either' ? pair(ws, s.by, w) : pair(s.by, ws, s); seeks.push({ id: randomBytes(6).toString('base64url'), by: ws, ...w }); news(); },
@@ -115,10 +118,21 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
     star(ws, m) { if (!ws.me || !(ws.friends ?? []).some(f => f.id === m.id && f.yes)) return; sql[m.on ? 'star' : 'unstar'].run(ws.me.id, m.id); relate(ws.me.id); },
     /** Friends can be challenged, and so can people you played lately. Someone who is no friend and said no is left alone for a day. */
     dare(ws, m) { const w = wish(m), f = (ws.friends ?? []).find(f => f.id === m.id && f.yes) ?? (ws.met ?? []).find(f => f.id === m.id); if (!w || !f) return sorry(ws, 'bad'); if ((counts.get(`n${f.id}${ws.me.id}`)?.until ?? 0) > Date.now()) return sorry(ws, 'declined'); if (!room() || !bump('d' + ws.me.id, 60, HOUR)) return sorry(ws, 'busy'); free(ws); dares.push({ id: randomBytes(6).toString('base64url'), by: ws, to: f.id, name: f.name, ...w }); news(); },
-    accept(ws, m) { const d = dares.find(d => d.id === m.id && ws.me && d.to === ws.me.id); if (!d) return sorry(ws, 'taken'); if (!room()) return sorry(ws, 'busy'); pair(d.by, ws, d); },
+    /** Accounts whose name matches what is being typed: people you know first, then whoever is here. Only names and characters leave the server, and never a name that is an email address. */
+    find(ws, m) {
+      if (!ws.me) return sorry(ws, 'guest'); const text = typeof m.q === 'string' ? m.q.trim().slice(0, 20) : ''; if (!text) return; if (!bump('l' + ws.me.id, 600, HOUR)) return sorry(ws, 'busy'); const like = text.replace(/[\\%_]/g, '\\$&'), pals = new Map((ws.friends ?? []).map(f => [f.id, f.yes ? 'friend' : f.mine ? 'asked' : 'asks'])), met = new Set((ws.met ?? []).map(f => f.id)), busy = new Map(); for (const c of wss.clients) if (c.me && c.readyState === 1) busy.set(c.me.id, Math.max(busy.get(c.me.id) ?? 1, c.game && !c.game.match.result && !c.game.match.time?.days ? 2 : 1));
+      const rank = f => (pals.has(f.id) ? 4 : met.has(f.id) ? 2 : 0) + (busy.has(f.id) ? 1 : 0); send(ws, { t: 'found', q: text, people: sql.find.all(`%${like}%`, ws.me.id, `${like}%`).sort((a, b) => rank(b) - rank(a)).slice(0, 8).map(f => ({ id: f.id, name: f.name, ...wears(f.look), on: busy.get(f.id) ?? 0, ...(pals.has(f.id) && { is: pals.get(f.id) }) })) });
+    },
+    /** Asks a friend, someone you played, or anyone online by the exact name of their account, to take the free seat at your own game. The answer is the same for a wrong name and for someone who is away. */
+    invite(ws, m) {
+      if (!ws.me) return sorry(ws, 'guest'); const g = find(m.game), i = g ? g.seats.findIndex(s => s?.sub === ws.me.id) : -1; if (i < 0 || g.match.result || g.seats.every(Boolean)) return sorry(ws, 'taken'); if (!bump('i' + ws.me.id, 40, HOUR)) return sorry(ws, 'busy');
+      const l = typeof m.name === 'string' ? sql.named.all(tidy(m.name)) : [], f = m.id ? (ws.friends ?? []).find(f => f.id === m.id && f.yes) ?? (ws.met ?? []).find(f => f.id === m.id) : l.length === 1 ? l[0] : null; if (f?.id === ws.me.id) return sorry(ws, 'self'); if (!f || ![...hall].some(o => o.me?.id === f.id)) return sorry(ws, 'away'); if ((counts.get(`n${f.id}${ws.me.id}`)?.until ?? 0) > Date.now()) return sorry(ws, 'away');
+      const mine = dares.filter(d => d.by === ws && d.game === g.id); if (mine.some(d => d.to === f.id)) return; if (mine.length > 7) return sorry(ws, 'busy'); dares.push({ id: randomBytes(6).toString('base64url'), by: ws, to: f.id, name: f.name, game: g.id, variant: g.match.variant, time: g.match.time, colour: i ? 'black' : 'white' }); news();
+    },
+    accept(ws, m) { const d = dares.find(d => d.id === m.id && ws.me && d.to === ws.me.id); if (!d) return sorry(ws, 'taken'); if (d.game) { const g = find(d.game); dares = dares.filter(x => x !== d); news(); return !g || g.match.result || g.seats.every(Boolean) ? sorry(ws, 'taken') : send(ws, { t: 'start', id: g.id, with: d.by.called }); } if (!room()) return sorry(ws, 'busy'); pair(d.by, ws, d); },
     decline(ws, m) { const d = dares.find(d => d.id === m.id && ws.me && d.to === ws.me.id); if (d) { dares = dares.filter(x => x !== d); if (!(ws.friends ?? []).some(f => f.yes && f.id === d.by.me?.id)) counts.set(`n${ws.me.id}${d.by.me?.id}`, { n: 1, until: Date.now() + DAY }); sorry(d.by, 'declined'); news(); } },
   };
-  async function enter(ws, m) { const me = await who(m.token); if (ws.readyState !== 1) return; if (ws.me?.id !== me?.id) free(ws); ws.me = me; ws.called = me?.name ?? tidy(m.name); know(ws); hall.add(ws); news(); }
+  async function enter(ws, m) { const me = await who(m.token); if (ws.readyState !== 1) return; if (ws.me?.id !== me?.id) free(ws); ws.me = me; ws.called = me?.name ?? tidy(m.name); ws.look = looks(m.look); if (me && typeof m.look === 'string' && sql.person.get(me.id)?.look !== ws.look) { sql.dress.run(ws.look, me.id); for (const o of hall) if (o !== ws && [...(o.friends ?? []), ...(o.met ?? [])].some(f => f.id === me.id)) know(o); } know(ws); hall.add(ws); news(); }
   const refuse = (ws, why) => { send(ws, { t: 'no', why }); ws.close(1008); };
 
   // ------------------------------------------------ plain web requests
@@ -131,18 +145,15 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
       const path = new URL(q.url, 'http://x').pathname, pass = /^Bearer (.+)$/.exec(q.headers.authorization ?? '')?.[1]; if (q.method === 'OPTIONS') { r.writeHead(fine(o) ? 204 : 403, head); return r.end(); } if (path === '/health') return say(200, { ok: true }); if (o && !fine(o)) return say(403, { error: 'bad' }); if (!bump('q' + address(q), 240, 60e3)) return say(429, { error: 'busy' });
       if (path === '/games' && q.method === 'POST') {
         const d = await read(q), me = await who(pass); if (!Object.hasOwn(VARIANTS, d.variant) || !goodTime(d.time ?? null)) return say(400, { error: 'bad' }); if (!bump('m' + address(q), LIMIT.made, HOUR) || sql.count.get().n >= LIMIT.live) return say(429, { error: 'busy' });
-        const key = secret(), i = d.colour === 'white' ? 0 : d.colour === 'black' ? 1 : randomBytes(1)[0] & 1, seats = [null, null]; seats[i] = { name: me?.name ?? tidy(d.name), sub: me?.id ?? null, key: hash(key) }; const g = make({ variant: d.variant, time: d.time ?? null, seats }); return say(201, { id: g.id, key, you: i ? -1 : 1 });
+        const key = secret(), i = d.colour === 'white' ? 0 : d.colour === 'black' ? 1 : randomBytes(1)[0] & 1, seats = [null, null]; seats[i] = { name: me?.name ?? tidy(d.name), sub: me?.id ?? null, look: looks(d.look), key: hash(key) }; const g = make({ variant: d.variant, time: d.time ?? null, seats }); return say(201, { id: g.id, key, you: i ? -1 : 1 });
       }
-      const at = /^\/games\/([\w-]{8,16})$/.exec(path); if (at && q.method === 'GET') { const g = find(at[1]); if (!g) return say(404, { error: 'gone' }); const free = g.seats.findIndex(s => !s), d = { variant: g.match.variant, time: g.match.time, full: free < 0 || !!g.match.result, you: free < 0 ? 0 : free ? -1 : 1, host: g.seats.find(Boolean)?.name ?? 'Guest' }; rest(g); return say(200, d); }
+      const at = /^\/games\/([\w-]{8,16})$/.exec(path); if (at && q.method === 'GET') { const g = find(at[1]); if (!g) return say(404, { error: 'gone' }); const free = g.seats.findIndex(s => !s), d = { variant: g.match.variant, time: g.match.time, full: free < 0 || !!g.match.result, you: free < 0 ? 0 : free ? -1 : 1, host: g.seats.find(Boolean)?.name ?? 'Guest', ...wears(g.seats.find(Boolean)?.look) }; rest(g); return say(200, d); }
       if (path === '/me' || path === '/me/puzzles') {
         const me = await who(pass); if (!me) return say(401, { error: 'bad' });
-        if (path === '/me' && q.method === 'GET') { const s = sql.score.get(me.id), p = sql.person.get(me.id); return say(200, { name: me.name, won: s.won ?? 0, lost: s.lost ?? 0, drawn: s.drawn ?? 0, puzzles: p?.puzzles ? JSON.parse(p.puzzles) : null, playing: sql.mine.all(me.id).map(x => { const b = JSON.parse(x.body), foe = b.seats.find(s => s && s.sub !== me.id); return { id: x.id, with: foe?.name, days: !!b.match.time?.days }; }) }); }
+        if (path === '/me' && q.method === 'GET') { const s = sql.score.get(me.id), p = sql.person.get(me.id); return say(200, { name: me.name, look: p?.look ?? null, won: s.won ?? 0, lost: s.lost ?? 0, drawn: s.drawn ?? 0, puzzles: p?.puzzles ? JSON.parse(p.puzzles) : null, playing: sql.mine.all(me.id).map(x => { const b = JSON.parse(x.body), foe = b.seats.find(s => s && s.sub !== me.id); return { id: x.id, with: foe?.name, days: !!b.match.time?.days }; }) }); }
         if (path === '/me/puzzles' && q.method === 'PUT') { const d = await read(q), n = k => Math.max(0, Math.min(1e6, Math.floor(+d[k]) || 0)); sql.solve.run(JSON.stringify({ solved: n('solved'), tried: n('tried'), run: n('run'), best: n('best') }), me.id); return say(200, { ok: true }); }
       }
-      if (path === '/coach' && q.method === 'POST') {
-        if (!write) return say(404, { error: 'gone' }); const d = await read(q, 6000), f = facts(d); if (!f) return say(400, { error: 'bad' }); const rival = d.rival === true, k = d.coach + (rival ? '!' : '') + f.join('|'), had = said.get(k); if (had) return say(200, { text: had });
-        if (!bump('c' + address(q), LIMIT.told, HOUR) || !bump('coach', LIMIT.toldAll, DAY)) return say(429, { error: 'busy' }); let text; try { text = await write(brief(d.coach, f, rival)); } catch (e) { log('The coach could not answer:', e.message); return say(502, { error: 'quiet' }); } if (said.size > 2000) said.delete(said.keys().next().value); said.set(k, text); return say(200, { text });
-      }
+      if (['/coach', '/ask'].includes(path) && q.method === 'POST') return say(...await answer(path, write ? await read(q, 9000) : null, { write, said, log, allow: () => bump('c' + address(q), LIMIT.told, HOUR) && bump('coach', LIMIT.toldAll, DAY) }));
       say(404, { error: 'gone' });
     } catch (e) { if (!r.headersSent) say(e instanceof SyntaxError || ['long', 'odd'].includes(e.message) ? 400 : 500, { error: 'bad' }); }
   });

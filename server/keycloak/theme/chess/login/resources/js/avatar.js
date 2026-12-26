@@ -20,7 +20,7 @@ const MOUTHS = [(y, c) => `<path d="M43 ${y}q7 7 14 0" fill="none" stroke="${c}"
 /** The picture for a name. A name with a piece in it gets that piece. */
 export function draw(name, bare) {
   const h = hash(name), piece = PIECES.find(p => new RegExp(p, 'i').test(name)) ?? PIECES[h % 6], ground = GROUNDS[(h >>> 4) % 8]; let skin = SKINS[(h >>> 8) % 4]; const [body, y] = SHAPES[piece](skin[0], skin[1]), eye = EYES[(h >>> 12) % 3], wink = (h >>> 16) % 5 === 0;
-  const face = piece === 'Knight' ? eye(45, 42, skin[2]) + `<circle cx="24" cy="62" r="1.800" fill="${skin[2]}"/>` : eye(41, y - 3, skin[2]) + (wink ? EYES[1] : eye)(59, y - 3, skin[2]) + MOUTHS[(h >>> 20) % 3](y + 6, skin[2]); return { ground, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">${bare ? '' : `<rect width="100" height="100" fill="${ground}"/>`}${body}${face}</svg>` };
+  const one = (e, x, z) => `<g class="ey">${e(x, z, skin[2])}</g>`, mouth = (h >>> 20) % 3, face = piece === 'Knight' ? one(eye, 45, 42) + `<circle cx="24" cy="62" r="1.800" fill="${skin[2]}"/>` : one(eye, 41, y - 3) + one(wink ? EYES[1] : eye, 59, y - 3) + `<g class="mo">${MOUTHS[mouth](y + 6, skin[2])}</g>`; return { ground, body, face, ink: skin[2], y: piece === 'Knight' ? 0 : y, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">${bare ? '' : `<rect width="100" height="100" fill="${ground}"/>`}${body}${face}</svg>` };
 }
 const kept = new Map();
 export const avatar = (name, bare = false) => { const k = bare + name; if (!kept.has(k)) { if (kept.size > 300) kept.clear(); kept.set(k, 'data:image/svg+xml,' + encodeURIComponent(draw(name, bare).svg)); } return kept.get(k); }, avatarGround = name => draw(name).ground;

@@ -11,12 +11,21 @@ const shift = (day, n) => { const [y, m, d] = day.split('-').map(Number); return
 export function entry(g, match = Match.load(g.save)) {
   const r = match.result ?? { winner: 0, how: '' }, n = match.line; return { id: g.id, at: g.left ?? n.at(-1)?.at ?? Date.now(), me: g.me, won: g.me === 2 ? null : Math.sign(r.winner * g.me), how: r.how, kind: match.variant, speed: speed(match.time), foe: g.foe.kind, level: g.foe.level ?? 0, name: g.foe.kind === 'friend' ? g.names[g.me > 0 ? 1 : 0] : '', moves: g.me === 2 ? Math.ceil(n.length / 2) : n.filter((_, i) => (i % 2 === (match.first.turn > 0 ? 0 : 1)) === (g.me > 0)).length, opening: match.variant === 'standard' ? openingOf(n) : null, acc: null, kinds: null, best: null };
 }
+/** Special modes are left out of the accuracy numbers: only standard chess and Chess960 are judged by Stockfish. */
+export const JUDGED = ['standard', 'chess960'];
+/** How accurate one side was, 0 to 100. Moves made while the game was swinging count for more, and one terrible move is not hidden by many easy ones.
+    `first` is who moved first, `side` whose moves to count. A mark holds acc for the move and w, White's winning chance after it, w0 before it. */
+export function accuracy(marks, first, side) {
+  const all = marks.map((m, i) => ({ m, i })).filter(x => x.m), wins = all.length ? [all[0].m.w0 ?? .5, ...all.map(x => x.m.w ?? .5)].map(x => x * 100) : [], size = Math.max(2, Math.min(8, Math.round(all.length / 10)));
+  const list = all.map(({ m, i }, n) => { const from = Math.max(0, Math.min(n + 1 - size + 1, wins.length - size)), l = wins.slice(from, from + size), avg = l.reduce((a, b) => a + b, 0) / l.length; return { mine: (i % 2 ? first : -first) === side, acc: m.acc, k: Math.max(.5, Math.min(12, Math.sqrt(l.reduce((a, b) => a + (b - avg) ** 2, 0) / l.length))) }; }).filter(x => x.mine);
+  if (!list.length) return null; const even = list.reduce((s, x) => s + x.acc * x.k, 0) / list.reduce((s, x) => s + x.k, 0), harsh = list.length / list.reduce((s, x) => s + 1 / Math.max(1, x.acc), 0); return Math.round((even + harsh) / 2);
+}
 const RANK = { brilliant: 2, great: 1 };
 /** What a review adds to that line: how accurate you were, how many moves of each kind, and the finest one. */
 export function digest(match, marks, me) {
   if (me === 2) return {}; const first = match.first.turn, mine = marks.map((m, i) => ({ m, i })).filter(({ m, i }) => m && (i % 2 === 1 ? first : -first) === me); if (!mine.length) return {}; const kinds = {}; let best = null;
   for (const { m, i } of mine) { kinds[m.kind] = (kinds[m.kind] ?? 0) + 1; if (RANK[m.kind] && (!best || RANK[m.kind] > RANK[best.kind] || (m.kind === best.kind && (m.gap ?? 0) > best.gap))) { const l = match.line[i - 1], after = l.pos; best = { ply: i, no: Math.ceil((i + (first > 0 ? 0 : 1)) / 2), side: me, san: l.san, kind: m.kind, gap: m.gap ?? 0, from: l.m.from, to: l.m.to, fen: toFen(after), variant: match.variant }; } }
-  return { acc: Math.round(mine.reduce((s, { m }) => s + m.acc, 0) / mine.length), kinds, best };
+  return { acc: accuracy(marks, first, me), kinds, best, v: 2 };
 }
 
 /** Days in a row with a finished game or a solved puzzle. A streak is alive until the end of the day after its last one. */
@@ -33,7 +42,7 @@ export const score = t => t.n ? Math.round((t.won + t.drawn / 2) / t.n * 100) : 
 const top = (l, by) => { const m = new Map(); for (const g of l) { const k = by(g); if (k) m.set(k, [...(m.get(k) ?? []), g]); } return [...m].map(([name, x]) => ({ name, ...tally(x) })).sort((a, b) => b.n - a.n || b.won - a.won || a.name.localeCompare(b.name)); };
 /** Everything the page and the recap show, for one stretch of time. */
 export function sum({ log, days, puzzles }, since = 0, until = Infinity) {
-  const all = log.filter(g => g.at >= since && g.at < until).sort((a, b) => a.at - b.at), mine = all.filter(g => g.won !== null), graded = mine.filter(g => g.acc !== null), kinds = {}, from = since ? dayOf(since) : '', to = until === Infinity ? '9' : dayOf(until), d = Object.fromEntries(Object.entries(days).filter(([k]) => k >= from && k < to));
+  const all = log.filter(g => g.at >= since && g.at < until).sort((a, b) => a.at - b.at), mine = all.filter(g => g.won !== null), graded = mine.filter(g => g.acc !== null && !g.unread && JUDGED.includes(g.kind)), kinds = {}, from = since ? dayOf(since) : '', to = until === Infinity ? '9' : dayOf(until), d = Object.fromEntries(Object.entries(days).filter(([k]) => k >= from && k < to));
   for (const g of graded) for (const k in g.kinds) kinds[k] = (kinds[k] ?? 0) + g.kinds[k];
   let best = null; for (const g of graded) if (g.best && (!best || RANK[g.best.kind] > RANK[best.kind] || (g.best.kind === best.kind && g.best.gap > best.gap))) best = { ...g.best, id: g.id, at: g.at, foe: g.foe, level: g.level, name: g.name };
   let run = 0, wins = 0; for (const g of mine) { run = g.won > 0 ? run + 1 : 0; wins = Math.max(wins, run); } const beaten = mine.filter(g => g.won > 0 && g.foe === 'computer'), hardest = beaten.reduce((a, g) => !a || ORDER.indexOf(g.level) > ORDER.indexOf(a.level) ? g : a, null), finest = graded.reduce((a, g) => !a || g.acc > a.acc ? g : a, null), p = Object.values(d);

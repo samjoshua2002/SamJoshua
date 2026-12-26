@@ -1,6 +1,6 @@
 // Two screens about you: a page of numbers, and the same numbers told one at a time, with a picture at the end to keep or share.
 import { BOTS } from './bots.js';
-import { sum, calendar, score, streak, digest, entry, SPEEDS } from './stats.js';
+import { sum, calendar, score, streak, digest, entry, SPEEDS, JUDGED } from './stats.js';
 import { KINDS, badge, through } from './review.js';
 import { makeBoard, pieceUrl } from './board.js';
 import { grey, skin } from '../theme.js';
@@ -16,7 +16,7 @@ const against = g => g.foe === 'computer' ? `the computer, level ${g.level}` : g
 /** Games from before the log existed are added to it once. */
 export function catchUp(store) { const log = store.get('log'), have = new Set(log.map(g => g.id)); for (const g of [...store.get('games')].reverse()) if (!have.has(g.id)) try { store.record(entry(g)); } catch { /* a game that cannot be read is left out */ } }
 const facts = (store, k) => sum({ log: store.get('log'), days: store.get('days'), puzzles: store.get('puzzles') }, since(k));
-const waiting = store => { const need = new Set(store.get('log').filter(g => g.won !== null && g.acc === null && g.moves > 1).map(g => g.id)); return store.get('games').filter(g => need.has(g.id)); };
+const waiting = store => { const need = new Set(store.get('log').filter(g => g.won !== null && JUDGED.includes(g.kind) && (g.acc === null || g.v !== 2) && g.moves > 1).map(g => g.id)); return store.get('games').filter(g => need.has(g.id)); };
 
 /** A small board that only shows a position. */
 function still(host, b, label) { const x = makeBoard(host, { label }); x.el.tabIndex = -1; x.el.removeAttribute('role'); x.el.setAttribute('role', 'img'); x.el.classList.add('shown'); const w = Math.floor(host.clientWidth / 8) * 8; if (w) host.style.width = host.style.height = w + 'px'; if (b.side < 0) x.flip(true); x.set(parse(b.fen, b.variant), { last: [b.from, b.to], badge: { s: b.to, html: badge(b.kind, KINDS[b.kind].name) }, jump: true }); return x; }
@@ -40,7 +40,7 @@ export function statsScreen(view, { range = 'all' } = {}, c) {
     if (best) still(view.querySelector('.best .board-here'), best, `The position after ${numbered(best)}`);
   };
   async function look() {
-    const l = waiting(store); for (let i = 0; i < l.length && !stop; i++) { busy = `Looking through game ${i + 1} of ${l.length}.`; const p = view.querySelector('.acc [role=status]'); if (p) p.textContent = busy; else paint(); let m; try { m = Match.load(l[i].save); } catch { store.amend(l[i].id, { acc: 0, moves: 0 }); continue; } const r = await through(m, null, () => !stop, { depth: 12, ms: 140 }); if (!r || stop) return; store.amend(l[i].id, digest(m, r.marks, l[i].me)); busy = i + 1 < l.length ? `Looking through game ${i + 2} of ${l.length}.` : ''; paint(); } busy = ''; if (!stop) paint();
+    const l = waiting(store); for (let i = 0; i < l.length && !stop; i++) { busy = `Looking through game ${i + 1} of ${l.length}.`; const p = view.querySelector('.acc [role=status]'); if (p) p.textContent = busy; else paint(); let m; try { m = Match.load(l[i].save); } catch { store.amend(l[i].id, { acc: 0, unread: true, v: 2 }); continue; } const r = await through(m, null, () => !stop, { depth: 14, ms: 200, again: 8, long: 600 }); if (!r || stop) return; store.amend(l[i].id, digest(m, r.marks, l[i].me)); busy = i + 1 < l.length ? `Looking through game ${i + 2} of ${l.length}.` : ''; paint(); } busy = ''; if (!stop) paint();
   }
   const tip = e => { const t = e.target.closest?.('[data-tip]'), box = view.querySelector('.tip'); if (!box) return; if (!t || e.type === 'pointerleave') { box.hidden = true; return; } box.textContent = t.dataset.tip; box.hidden = false; const r = t.getBoundingClientRect(), v = view.getBoundingClientRect(), w = box.offsetWidth; box.style.left = Math.max(6, Math.min(v.width - w - 6, r.left - v.left + r.width / 2 - w / 2)) + 'px'; box.style.top = Math.max(4, r.top - v.top + view.scrollTop - box.offsetHeight - 8) + 'px'; };
   view.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.range) { range = d.range; c.keep({ range }); paint(); view.querySelector(`[data-range=${range}]`).focus({ preventScroll: true }); } else if (d.go === 'look') look(); else if (d.go === 'best') { const b = facts(store, range).best; c.open(b.id, b.ply); } else if (d.go) c.go(d.go, d.go === 'recap' ? { range } : {}); };

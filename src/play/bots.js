@@ -37,9 +37,11 @@ export const BOTS = [null,
     says: { start: ['I will be gentle. My king will not be in danger, though.', 'Stay close. It gets cold out there.'], gift: ['I will hold on to this for you.'], ouch: ['You got past me. That does not happen.', 'I felt that through the scarf.'], check: ['Check. Please step away from the king.'], win: ['It is over. Are you hurt? Good. Tea?'], loss: ['You kept your king safe. I respect that most.'], draw: ['Then we both get home safe.'] } },
   { name: 'Tetsu', art: ['rook', 'jade'], tone: 'bronze', about: 'Drives the last train and hates delays. Plain, heavy moves that keep coming down the track.', like: { trade: 16, storm: 10, castle: 20, take: 10, develop: 6, check: 6 }, noise: 30, slip: .045, pace: 1.05, book: ['d2d4 d7d5 c1f4 g8f6 e2e3 c7c5', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3', 'e2e4 e7e6 d2d4 d7d5 e4e5 c7c5'],
     says: { start: ['Doors closing. Sit down.', 'Hmph. You again. Tickets.'], gift: ['Lost property. Mine now.'], ouch: ['Tch. Signal failure.', 'What a pain.'], check: ['Check. Stand clear.'], win: ['End of the line.', 'Arrived on time. As always.'], loss: ['Hmph. Good driving.'], draw: ['Both trains stuck. Typical.'] } },
+  { name: 'Aurelio', art: ['king', 'ivory'], tone: 'plum', about: 'Grows golden roses by night. Calm, polite and quite sure he will win.', like: { check: 12, near: 14, develop: 14, centre: 8, trade: -6 }, noise: 14, slip: .02, pace: .85, book: ['e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3', 'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6', 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6'],
+    says: { start: ['I decided to win this before you sat down. Nothing personal.', 'Good evening. Mind the roses.'], gift: ['Thank you. I will plant something there.'], ouch: ['Ah. You cut deep. It will grow back.', 'I did not see that thorn.'], check: ['Check. This is only the first petal.'], win: ['It ended the way I dreamed it. Well played.'], loss: ['Then your resolve was stronger. Take a rose.'], draw: ['Two gardens, one wall. Fair enough.'] } },
 ];
 /** From the easiest to the strongest. */
-export const ORDER = [1, 9, 2, 10, 11, 3, 4, 12, 17, 5, 13, 16, 6, 14, 7, 15, 8];
+export const ORDER = [1, 9, 2, 10, 11, 3, 4, 12, 17, 5, 13, 16, 18, 6, 14, 7, 15, 8];
 const file = s => s & 7, rank = s => s >> 3, steps = (a, b) => Math.max(Math.abs(file(a) - file(b)), Math.abs(rank(a) - rank(b))), WORTH = [0, 1, 3, 3, 5, 9, 0];
 /** What a bot sees in a move besides how good it is, in hundredths of a pawn. */
 export function taste(like, pos, m) {
@@ -62,4 +64,4 @@ const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen'];
 export function lesson(pos, m) { const won = m.drop || m.rook >= 0 ? 0 : Math.abs(pos.b[m.to]); return won > 1 && won < 6 ? `Careful. I can take your ${NAMES[won]} on ${toUci(m, pos).slice(2, 4)}. Take the move back if you like.` : won === 1 ? 'That leaves a pawn without help. You can take the move back.' : 'That move gives me a chance. You can take it back and look again.'; }
 /** Five levels, weakest first. Each opponent's comes from their place in the order above, so the names and the order always agree. */
 export const TIERS = ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert'];
-export const tier = i => { const n = Math.floor(ORDER.indexOf(i) * TIERS.length / ORDER.length); return { n: n + 1, name: TIERS[n] }; };
+export const tier = i => { const n = [4, 7, 11, 15].filter(x => ORDER.indexOf(i) >= x).length; return { n: n + 1, name: TIERS[n] }; };

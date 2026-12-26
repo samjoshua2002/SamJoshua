@@ -2,7 +2,7 @@
 import { parse, play, fromUci } from './rules.js';
 import { BOTS, choose, opening, ORDER, tier } from './bots.js';
 const FISH = '/engine/stockfish-19-lite-single.js', knows = v => v === 'standard' || v === 'chess960';
-export const LEVELS = [null, { depth: 1 }, { depth: 2 }, { to: 4, ms: 120, depth: 2 }, { to: 6, ms: 200, depth: 3 }, { to: 9, ms: 300, depth: 4 }, { to: 12, ms: 450, depth: 9 }, { to: 16, ms: 800, depth: 12 }, { to: 24, ms: 1400, depth: 20 }, { depth: 1 }, { to: 3, ms: 100, depth: 2 }, { to: 5, ms: 150, depth: 2 }, { to: 7, ms: 240, depth: 3 }, { to: 10, ms: 350, depth: 5 }, { to: 13, ms: 550, depth: 10 }, { to: 17, ms: 900, depth: 12 }, { to: 11, ms: 400, depth: 6 }, { to: 8, ms: 270, depth: 4 }];
+export const LEVELS = [null, { depth: 1 }, { depth: 2 }, { to: 4, ms: 120, depth: 2 }, { to: 6, ms: 200, depth: 3 }, { to: 9, ms: 300, depth: 4 }, { to: 12, ms: 450, depth: 9 }, { to: 16, ms: 800, depth: 12 }, { to: 24, ms: 1400, depth: 20 }, { depth: 1 }, { to: 3, ms: 100, depth: 2 }, { to: 5, ms: 150, depth: 2 }, { to: 7, ms: 240, depth: 3 }, { to: 10, ms: 350, depth: 5 }, { to: 13, ms: 550, depth: 10 }, { to: 17, ms: 900, depth: 12 }, { to: 11, ms: 400, depth: 6 }, { to: 8, ms: 270, depth: 4 }, { to: 12, ms: 430, depth: 8 }];
 for (const i of ORDER) LEVELS[i].name = tier(i).name;
 let bot = null, count = 0; const waiting = new Map();
 function small(q) { if (!bot) { bot = new Worker(new URL('./bot.worker.js', import.meta.url), { type: 'module' }); bot.onmessage = e => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); }; bot.onerror = () => { for (const f of waiting.values()) f({ uci: null, error: 'The small player stopped.' }); waiting.clear(); bot = null; }; } const id = ++count; return new Promise(r => { waiting.set(id, r); bot.postMessage({ id, ...q }); }); }
@@ -31,6 +31,6 @@ export async function reply({ variant, fen, line, level, left = Infinity }) {
 /** What the position is worth: { cp } or { mate } from White's side, with the best move. */
 export async function judge({ variant, fen, line, depth = 14, ms = 900, onInfo, lines = 1 }) {
   const side = (() => { let p = parse(fen, variant); for (const u of line) { const m = fromUci(p, u); if (!m) break; p = play(p, m); } return p.turn; })(), flip = r => ({ ...(r.cp !== undefined && { cp: r.cp * side }), ...(r.mate !== undefined && { mate: r.mate * side }) }), white = r => ({ ...r, ...(r.second && { second: flip(r.second) }), ...(r.cp !== undefined && { cp: r.cp * side }), ...(r.mate !== undefined && { mate: r.mate * side }) });
-  if (knows(variant)) try { return white(await big({ variant, fen, line, lines, go: `go depth ${depth} movetime ${ms}`, onInfo: onInfo && (i => onInfo(white(i))) })); } catch (e) { console.warn(e); } return white(await small({ variant, fen, line, depth: 12, ms: Math.min(ms, 260) }));
+  if (knows(variant)) try { return white(await big({ variant, fen, line, lines, go: `go depth ${depth} movetime ${ms}`, onInfo: onInfo && (i => onInfo(white(i))) })); } catch (e) { console.warn(e); } return white(await small({ variant, fen, line, depth: 12, ms: Math.min(ms, 420) }));
 }
 export const quit = () => { if (fish) fish.send('stop'); };

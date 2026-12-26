@@ -40,6 +40,9 @@ export const FACES = { ...MORE,
 /** The colour behind each of them. */
 export const GROUND = { ...MORE_GROUND, Pip: '#fbe3b0', Mira: '#94cbb9', Dash: '#f3a850', Bruno: '#d29a68', Nell: '#bba4dc', Otto: '#cdc7ab', Ines: '#93b4e2', Stockfish: '#92d2da' };
 export const ground = n => shade(GROUND[n]);
+const tiles = new Map();
+/** A character as a small picture, on their own colour unless `bare`. */
+export const tile = (n, bare) => { if (bare) return face(n); if (!tiles.has(n)) tiles.set(n, 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="${GROUND[n]}"/>${FACES[n]()}</svg>`)); return tiles.get(n); };
 const made = new Map();
 /** The picture as an address an image can use. */
 export function face(name) { if (!made.has(name)) made.set(name, 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 240 240">${FACES[name]()}</svg>`)); return made.get(name); }
