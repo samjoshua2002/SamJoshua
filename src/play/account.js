@@ -21,4 +21,6 @@ export async function resume(settle) {
 }
 /** A pass that is valid now, or null for guests. */
 export async function token() { if (pass && Date.now() < ends) return pass; const stay = store.get('-stay'); if (!stay) return null; busy ??= trade({ grant_type: 'refresh_token', refresh_token: stay }).then(t => take(t)).catch(() => { pass = user = null; store.set('-stay', null); tell(); }).finally(() => { busy = null; }); await busy; return pass; }
+/** The account no longer exists: there is nothing left to sign out of. */
+export function forget() { pass = user = null; ends = 0; store.set('-stay', null); store.set('-id', null); tell(); }
 export async function signOut() { const id = store.get('-id'); pass = user = null; store.set('-stay', null); store.set('-id', null); tell(); try { const m = await about(); if (m.end_session_endpoint) location.assign(m.end_session_endpoint + '?' + new URLSearchParams({ client_id: CLIENT, post_logout_redirect_uri: home(), state: 'out', ...(id && { id_token_hint: id }) })); } catch { /* signed out here at least */ } }

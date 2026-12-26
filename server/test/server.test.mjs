@@ -5,13 +5,14 @@ import { createServer } from 'node:http';
 import WebSocket from 'ws';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { start } from '../index.mjs';
+import { accounts } from '../accounts.mjs';
 
-const SITE = 'http://localhost:5180'; let s, base, issuer, idp, keys, other; const asked = [];
+const SITE = 'http://localhost:5180'; let s, base, issuer, idp, keys, other; const asked = [], removed = []; let stuck = false;
 const pass = (sub, name, over = {}, key = keys.privateKey) => new SignJWT({ preferred_username: name, azp: 'chess-website', typ: 'Bearer', ...over }).setProtectedHeader({ alg: 'RS256', kid: 'k' }).setIssuer(over.iss ?? issuer).setSubject(sub).setIssuedAt().setExpirationTime(over.exp ?? '5m').sign(key);
 before(async () => {
   keys = await generateKeyPair('RS256', { extractable: true }); other = await generateKeyPair('RS256'); const jwk = { ...await exportJWK(keys.publicKey), kid: 'k', alg: 'RS256', use: 'sig' };
   idp = createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(q.url.endsWith('/keys') ? { keys: [jwk] } : { issuer, jwks_uri: issuer + '/keys' })); }); await new Promise(ok => idp.listen(0, ok)); issuer = `http://localhost:${idp.address().port}`;
-  s = await start({ port: 0, origins: [SITE], signIn: issuer, limits: { sockets: 60, made: 200 }, write: async m => { asked.push(m); return 'Well played.'; }, log() {} }); base = `http://localhost:${s.port}`;
+  s = await start({ port: 0, origins: [SITE], signIn: issuer, limits: { sockets: 60, made: 200 }, remove: async id => { if (stuck) throw new Error('away'); removed.push(id); }, write: async m => { asked.push(m); return 'Well played.'; }, log() {} }); base = `http://localhost:${s.port}`;
 });
 after(async () => { await s.close(); idp.close(); });
 const call = async (path, { method = 'GET', body, token, origin = SITE } = {}) => { const r = await fetch(base + path, { method, headers: { origin, 'content-type': 'application/json', ...(token && { authorization: 'Bearer ' + token }) }, ...(body !== undefined && { body: typeof body === 'string' ? body : JSON.stringify(body) }) }); return { status: r.status, head: r.headers, d: await r.json().catch(() => null) }; };
@@ -118,4 +119,26 @@ test('someone who closes the page while joining does not keep the seat', async (
 test('typing a name finds accounts, people you know first, and never an email address', async () => {
   for (const [i, n] of [['f1', 'Zara'], ['f2', 'Zarina'], ['f3', 'Bazar'], ['f4', 'zar@mail.example'], ['f5', 'Za_r']]) await call('/me', { token: await pass(i, n) }); const [ta, tb] = [await pass('f1', 'Zara'), await pass('f3', 'Bazar')], a = dial({ t: 'lobby', token: ta }), b = dial({ t: 'lobby', token: tb }), guest = dial({ t: 'lobby', name: 'Zed' }); await Promise.all([a.until('hall', m => m.you === 'Zara'), b.until('hall', m => m.you === 'Bazar'), guest.until('hall')]);
   a.send('find', { q: 'zar' }); const f = await a.until('found'); assert.deepEqual(f.people.map(p => [p.name, p.on]), [['Bazar', 1], ['Zarina', 0]]); a.send('find', { q: '_' }); assert.deepEqual((await a.until('found', m => m.q === '_')).people.map(p => p.name), ['Za_r']); guest.send('find', { q: 'zar' }); assert.equal((await guest.until('sorry')).why, 'guest'); for (const v of [a, b, guest]) v.end();
+});
+test('deleting an account takes everything about the person with it, and leaves the games of others', async () => {
+  const [ta, tb, tc] = [await pass('d1', 'Rhea'), await pass('d2', 'Sol'), await pass('d3', 'Tao')], a = dial({ t: 'lobby', token: ta, look: 'Miso' }), b = dial({ t: 'lobby', token: tb }); await Promise.all([a.until('hall', m => m.you === 'Rhea'), b.until('hall', m => m.you === 'Sol')]);
+  a.send('befriend', { name: 'Sol' }); const ask = await b.until('hall', m => m.asks.length); b.send('yes', { id: ask.asks[0].id }); await a.until('hall', m => m.friends.length); a.send('star', { id: 'd2', on: true }); await a.until('hall', m => m.friends[0]?.star);
+  await call('/me/all', { method: 'POST', token: ta, body: { device: 'p', since: 0, own: { days: { '2026-12-26': { g: 1 } }, puzzles: { solved: 1, tried: 1 } }, prefs: { at: 5, all: { look: 'Miso' } }, log: [{ id: 'g1', at: 1, me: 1, won: 1, foe: 'computer' }], games: [] } });
+  const seat = async (x, tx, ty) => { const p = dial({ t: 'join', id: x.id, key: x.key, token: tx }); await p.until('state'); const q = dial({ t: 'join', id: x.id, token: ty }); await q.until('state', m => m.players.every(Boolean)); return [p, q]; };
+  const done = await newGame({}, ta), [p1, q1] = await seat(done, ta, tb); p1.send('resign'); await q1.until('state', m => m.game.result); const live = await newGame({}, ta), [p2, q2] = await seat(live, ta, tb), alone = await newGame({}, ta), apart = await newGame({}, tb), [p3, q3] = await seat(apart, tb, tc); a.send('invite', { game: alone.id, name: 'Sol' }); await b.until('hall', m => m.dares.length);
+  assert.equal((await call('/me', { method: 'DELETE' })).status, 401); stuck = true; assert.deepEqual([(await call('/me', { method: 'DELETE', token: tc })).status, (await call('/me', { token: tc })).status], [502, 200], 'when the sign-in service is away the account is still there, to try again'); stuck = false;
+  b.seen.length = q2.seen.length = 0; const r = await call('/me', { method: 'DELETE', token: ta }); assert.deepEqual([r.status, r.d.gone, removed.at(-1)], [200, true, 'd1']); await Promise.all([a.closed, p2.closed]);
+  const end = await q2.until('state', m => m.game.result); assert.deepEqual([end.game.result, end.players[0].name, end.players[0].member, end.players[1].name], [{ winner: -1, how: 'resign' }, 'Deleted player', false, 'Sol']); const h = await b.until('hall', m => !m.friends.length && !m.dares.length); assert.ok(!h.met.some(f => f.name === 'Rhea'));
+  assert.equal((await call('/games/' + alone.id)).status, 404); assert.equal((await call('/games/' + done.id)).d.host, 'Deleted player'); assert.equal((await call('/me', { token: tb })).d.won, 2, 'the wins of the other player stay'); assert.equal((await call('/games/' + apart.id)).d.host, 'Sol');
+  assert.equal((await call('/me', { token: ta })).status, 401, 'a pass from before does not bring the account back'); assert.equal((await call('/me/all', { method: 'POST', token: ta, body: { device: 'p', since: 0 } })).status, 401); const back = dial({ t: 'join', id: done.id, key: done.key }); assert.equal((await back.until('no')).why, 'full'); for (const v of [b, q1, q2, p1, p3, q3]) v.end();
+});
+test('nothing about a deleted account is left in the file', async () => {
+  const { mkdtempSync, rmSync, readFileSync, readdirSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), dir = mkdtempSync(join(tmpdir(), 'chess-')), was = base, t = await start({ port: 0, origins: [SITE], data: join(dir, 'g.db'), signIn: issuer, remove: async () => {}, log() {} }); base = `http://localhost:${t.port}`;
+  const token = await pass('person-to-forget', 'Zephyrine'), g = await newGame({}, token), a = dial({ t: 'join', id: g.id, key: g.key, token }); await a.until('state'); const b = dial({ t: 'join', id: g.id, name: 'Ben' }); await b.until('state', m => m.players.every(Boolean)); a.send('move', { uci: 'e2e4', ply: 0 }); await b.until('move');
+  await call('/me/all', { method: 'POST', token, body: { device: 'p', since: 0, own: {}, prefs: { at: 5, all: { guest: 'Zephyrine' } }, log: [], games: [] } }); assert.equal((await call('/me', { method: 'DELETE', token })).status, 200); b.end(); await t.close(); base = was;
+  const all = readdirSync(dir).map(f => readFileSync(join(dir, f), 'latin1')).join(''); assert.ok(all.includes('Deleted player')); assert.ok(!/Zephyrine|person-to-forget/.test(all)); rmSync(dir, { recursive: true });
+});
+test('the sign-in account is deleted with the server\'s own pass, and one that is gone already is fine', async () => {
+  const seen = []; let code = 204; const kc = createServer((q, r) => { if (q.url.endsWith('/token')) { r.setHeader('content-type', 'application/json'); return r.end('{"access_token":"own","expires_in":60}'); } seen.push([q.method, q.url, q.headers.authorization]); r.statusCode = code; r.end(); }); await new Promise(ok => kc.listen(0, ok));
+  const { remove } = accounts({ signIn: `http://localhost:${kc.address().port}/realms/chess`, secret: 'x' }); await remove('a/b'); assert.deepEqual(seen[0], ['DELETE', '/admin/realms/chess/users/a%2Fb', 'Bearer own']); code = 404; await remove('c'); code = 403; await assert.rejects(remove('d')); kc.close();
 });

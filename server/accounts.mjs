@@ -1,5 +1,6 @@
-// Moves an account to another Google address. The person proves the new address by signing in to it: Keycloak then holds that link under "google-move", and only after that does it replace the old one here. If anything stops half way, the old address still works.
-/** settle(id) makes the newest proven Google address the account's own. It answers 'moved', 'same' or 'taken'. */
+// What the game server may do to an account: move it to another Google address, or delete it.
+// Moving: The person proves the new address by signing in to it: Keycloak then holds that link under "google-move", and only after that does it replace the old one here. If anything stops half way, the old address still works.
+/** move(id) makes the newest proven Google address the account's own. It answers 'moved', 'same' or 'taken'. remove(id) deletes the account; one that is already gone counts as deleted. */
 export function accounts({ signIn, secret, id: client = 'chess-server' }) {
   if (!signIn || !secret) return null; const at = signIn.replace('/realms/', '/admin/realms/'), stop = () => AbortSignal.timeout(8000); let pass = null, ends = 0;
   const key = async () => { if (pass && Date.now() < ends) return pass; const r = await fetch(signIn + '/protocol/openid-connect/token', { method: 'POST', signal: stop(), body: new URLSearchParams({ grant_type: 'client_credentials', client_id: client, client_secret: secret }) }); if (!r.ok) throw new Error(`The sign-in service refused the server (${r.status}).`); const d = await r.json(); ends = Date.now() + (d.expires_in - 20) * 1000; return pass = d.access_token; };
@@ -12,5 +13,7 @@ export function accounts({ signIn, secret, id: client = 'chess-server' }) {
     if (old?.userId !== next.userId) { if (old) await call('DELETE', link + 'google'); try { await add(next); } catch (e) { if (old) await add(old); throw e; } }
     const full = await call('GET', user); if (full.email !== mail) await call('PUT', user, { ...full, email: mail, emailVerified: true }); await call('DELETE', link + 'google-move'); return old?.userId === next.userId ? 'same' : 'moved';
   };
-  const busy = new Map(); return id => { if (!busy.has(id)) busy.set(id, one(id).finally(() => busy.delete(id))); return busy.get(id); };
+  const busy = new Map(), move = id => { if (!busy.has(id)) busy.set(id, one(id).finally(() => busy.delete(id))); return busy.get(id); };
+  const remove = async id => { await busy.get(id)?.catch(() => {}); await call('DELETE', '/users/' + encodeURIComponent(id)).catch(e => { if (e.status !== 404) throw e; }); };
+  return { move, remove };
 }

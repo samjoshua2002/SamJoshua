@@ -1,6 +1,6 @@
 // The line to the small server that referees friend games. Without a server address the site simply does not offer them.
 export const SERVER = (import.meta.env.VITE_PLAY_SERVER ?? (import.meta.env.DEV ? 'http://localhost:5190' : '')).replace(/\/$/, ''), online = !!SERVER;
-const WHY = { full: 'Someone else is already playing this game.', gone: 'That game is not there any more.', busy: 'Too many games at once. Try again in a minute.', bad: 'The server did not understand that.' };
+const WHY = { full: 'Someone else is already playing this game.', gone: 'That game is not there any more.', busy: 'Too many games at once. Try again in a minute.', bad: 'The server did not understand that.', kept: 'Your account could not be deleted just now. Nothing has changed. Try again in a minute.' };
 async function call(path, { method = 'GET', body, token, at = SERVER, ms = 9000 } = {}) {
   const stop = AbortSignal.timeout(ms); let r; try { r = await fetch(at + path, { method, signal: stop, headers: { ...(body && { 'content-type': 'application/json' }), ...(token && { authorization: 'Bearer ' + token }) }, ...(body && { body: JSON.stringify(body) }) }); } catch { throw new Error('The game server cannot be reached right now.'); }
   const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(WHY[d.error] ?? 'The game server had a problem.'), { code: d.error }); return d;
@@ -15,6 +15,8 @@ export const coach = body => words('/coach', body);
 export const ask = body => words('/ask', body);
 /** After Google has confirmed another address: makes it the account's own. */
 export const settle = token => call('/me/email', { method: 'POST', body: {}, token, ms: 15e3 });
+/** Deletes the account and everything the servers keep about it. */
+export const erase = token => call('/me', { method: 'DELETE', token, ms: 20e3 });
 export const sync = (token, bundle) => call('/me/all', { method: 'POST', body: bundle, token, ms: 15e3 });
 /** Joins a game and stays joined: if the line drops it calls again, and the server sends how things stand. */
 export function connect({ id, key, name, look, token }, on) {

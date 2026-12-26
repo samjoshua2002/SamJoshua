@@ -43,6 +43,8 @@ export function claim(who) {
 }
 /** Someone signed out: their games leave the screen, and wait on this device for when they are back. */
 export function leave() { const d = read(); if (!d.owner) return; try { localStorage.setItem(KEY + ':' + d.owner, JSON.stringify(d)); } catch { /* the server has it */ } data = whole({ prefs: { ...d.prefs, look: undefined } }); write(); }
+/** The account was deleted: this device forgets it too, and starts again. */
+export function erase() { const { owner } = read(); data = whole({}); write(); if (owner) try { localStorage.removeItem(KEY + ':' + owner); } catch { /* nothing was kept */ } }
 
 // ------------------------------------------------ for sync.js
 const HERE = ['hush', 'guest'];

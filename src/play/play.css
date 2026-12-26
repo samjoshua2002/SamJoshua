@@ -322,3 +322,9 @@
 @media (max-height: 479px) { #play .table:not(.whole) .tutor { width: 84px; height: 84px; border-radius: 18px; } }
 @media (max-aspect-ratio: 9/10) and (max-height: 620px) { .table.looking:not(.whole):has(.tutor:not([hidden])) .far { display: none; } #play .table.looking:not(.whole):has(.tutor:not([hidden])) { grid-template-rows: minmax(64px, 1fr) 30px 0 auto auto auto; } }
 .way:only-child { grid-column: 1 / -1; }
+/* leaving for good: quiet until asked for */
+#play .ends { display: flex; gap: 22px; align-items: center; margin: 0; } #play .ends :is(a, button) { font-size: 15px; font-weight: 560; color: var(--soft); text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 1px; min-height: 44px; display: inline-flex; align-items: center; } #play .ends :is(a, button):hover { color: var(--text); }
+#play #end-it { display: grid; gap: 10px; max-width: 520px; padding: 18px; border-radius: 18px; background: var(--dark); color: #fff6e6; } #play #end-it[hidden] { display: none; } #end-it p { margin: 0; font-size: 16px; line-height: 1.42; } #end-it label { font-size: 15px; font-weight: 600; margin-top: 4px; }
+#play #end-name { font: inherit; font-size: 18px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff6e6; color: #1d120b; width: 100%; box-sizing: border-box; user-select: text; -webkit-user-select: text; } #play #end-it .row { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4px; } #play #end-it .row .main { background: #fff6e6; color: #1d120b; } #play #end-it .end { background: rgba(255, 246, 230, .16); color: #fff6e6; } #play #end-it .end:not(:disabled) { background: #b3261e; color: #fff; }
+/* only the page inside scrolls, never the window with the menu around it */
+#play { overflow: clip; } .g-view:has(.editing) { overflow-y: auto; scrollbar-width: none; }

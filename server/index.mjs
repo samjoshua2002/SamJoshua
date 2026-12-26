@@ -14,11 +14,11 @@ import { share } from './share.mjs';
 import { accounts } from './accounts.mjs';
 
 const HOUR = 36e5, DAY = 24 * HOUR, list = s => s.split(',').map(x => x.trim()).filter(Boolean);
-export function start({ port = 5190, origins = ['http://localhost:5180'], data = ':memory:', signIn = '', client = 'chess-website', proxy = false, limits = {}, write = null, move = null, log = console.log } = {}) {
+export function start({ port = 5190, origins = ['http://localhost:5180'], data = ':memory:', signIn = '', client = 'chess-website', proxy = false, limits = {}, write = null, move = null, remove = null, log = console.log } = {}) {
   const LIMIT = { sockets: 12, made: 30, live: 4000, burst: 40, told: 120, toldAll: 3000, synced: 600, ...limits };
   if (data !== ':memory:') mkdirSync(dirname(data), { recursive: true });
   const db = new DatabaseSync(data);
-  db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;
+  db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000; PRAGMA secure_delete = ON;
     CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, body TEXT NOT NULL, white TEXT, black TEXT, winner INTEGER, over INTEGER NOT NULL DEFAULT 0, touched INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS by_white ON games (white, touched); CREATE INDEX IF NOT EXISTS by_black ON games (black, touched); CREATE INDEX IF NOT EXISTS by_age ON games (over, touched);
     CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, name TEXT NOT NULL, puzzles TEXT) STRICT;
@@ -35,18 +35,19 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
     rev: 'SELECT coalesce(max(rev), 0) AS n FROM lines WHERE who = ?', news: 'SELECT id, rev, line, save FROM lines WHERE who = ? AND rev > ? ORDER BY rev LIMIT 200', line: 'SELECT line, save FROM lines WHERE who = ? AND id = ?', write: 'INSERT INTO lines (who, id, at, rev, line, save) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (who, id) DO UPDATE SET at = excluded.at, rev = excluded.rev, line = excluded.line, save = excluded.save',
     trim: 'DELETE FROM lines WHERE who = ?1 AND id IN (SELECT id FROM lines WHERE who = ?1 ORDER BY at DESC LIMIT -1 OFFSET 2000)', light: 'UPDATE lines SET save = NULL WHERE who = ?1 AND save IS NOT NULL AND id IN (SELECT id FROM lines WHERE who = ?1 AND save IS NOT NULL ORDER BY at DESC LIMIT -1 OFFSET 40)',
     tally: 'INSERT INTO tallies (who, device, body) VALUES (?, ?, ?) ON CONFLICT (who, device) DO UPDATE SET body = excluded.body', devices: 'SELECT device, body FROM tallies WHERE who = ?', forget: 'DELETE FROM tallies WHERE who = ? AND device = ?', choices: 'SELECT at, body FROM choices WHERE who = ?', choose: 'INSERT INTO choices (who, at, body) VALUES (?, ?, ?) ON CONFLICT (who) DO UPDATE SET at = excluded.at, body = excluded.body',
+    played: 'SELECT id FROM games WHERE white = ?1 OR black = ?1', drop: 'DELETE FROM games WHERE id = ?',
     star: 'INSERT OR IGNORE INTO stars (a, b) VALUES (?, ?)', unstar: 'DELETE FROM stars WHERE a = ? AND b = ?',
     met: 'SELECT p.id AS id, p.name AS name, p.title AS title, p.look AS look, max(g.touched) AS at FROM games g JOIN people p ON p.id = CASE WHEN g.white = ?1 THEN g.black ELSE g.white END WHERE (g.white = ?1 OR g.black = ?1) AND g.winner IS NOT NULL AND p.id <> ?1 GROUP BY p.id ORDER BY at DESC LIMIT 20',
   }).map(([k, v]) => [k, db.prepare(v)]));
 
   // ------------------------------------------------ who is asking
-  let keys = null;
+  let keys = null; const gone = new Map(); // accounts just deleted: their last pass is still valid for a few minutes, and must not bring them back
   async function who(token) {
     if (!signIn || typeof token !== 'string' || token.length > 6000) return null;
     try {
       if (!keys) { const r = await fetch(signIn + '/.well-known/openid-configuration', { signal: AbortSignal.timeout(5000) }); keys = createRemoteJWKSet(new URL((await r.json()).jwks_uri)); }
       const { payload: p } = await jwtVerify(token, keys, { issuer: signIn, algorithms: ['RS256', 'PS256', 'ES256'] });
-      if ((p.azp ?? p.client_id) !== client || !p.sub || (p.typ && p.typ !== 'Bearer')) return null;
+      if ((p.azp ?? p.client_id) !== client || !p.sub || gone.has(p.sub) || (p.typ && p.typ !== 'Bearer')) return null;
       const me = { id: p.sub, name: tidy(p.preferred_username ?? p.name) }; sql.meet.run(me.id, me.name, typeof p.nickname === 'string' && p.nickname.trim() ? tidy(p.nickname, 24) : null); return me;
     } catch { return null; }
   }
@@ -139,6 +140,16 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
     decline(ws, m) { const d = dares.find(d => d.id === m.id && ws.me && d.to === ws.me.id); if (d) { dares = dares.filter(x => x !== d); if (!(ws.friends ?? []).some(f => f.yes && f.id === d.by.me?.id)) counts.set(`n${ws.me.id}${d.by.me?.id}`, { n: 1, until: Date.now() + DAY }); sorry(d.by, 'declined'); news(); } },
   };
   async function enter(ws, m) { const me = await who(m.token); if (ws.readyState !== 1) return; if (ws.me?.id !== me?.id) free(ws); ws.me = me; ws.called = me?.name ?? tidy(m.name); ws.look = looks(m.look); if (me && typeof m.look === 'string' && sql.person.get(me.id)?.look !== ws.look) { sql.dress.run(ws.look, me.id); for (const o of hall) if (o !== ws && [...(o.friends ?? []), ...(o.met ?? [])].some(f => f.id === me.id)) know(o); } know(ws); hall.add(ws); news(); }
+  /** Deletes everything kept about someone. Games against other people stay for them, without the name, the character or the way back in. */
+  function erase(id) {
+    const pals = sql.friends.all(id).map(f => f.id);
+    for (const row of sql.played.all(id)) {
+      const g = find(row.id), k = g.match, other = g.seats.find(s => s && s.sub !== id), side = g.seats[0]?.sub === id ? 1 : -1; if (!k.result) { if (other) k.resign(side); else k.end(0, 'aborted'); }
+      dares = dares.filter(d => d.game !== g.id); g.seats = g.seats.map(s => s?.sub === id ? { name: 'Deleted player', sub: null, look: null, key: null } : s); if (g.wants === side) g.wants = 0; if (other) settle(g); for (const ws of [...g.sockets]) if (ws.me?.id === id) ws.close(1008); if (!other) { clearTimeout(g.timer); tables.delete(g.id); sql.drop.run(g.id); } else rest(g);
+    }
+    db.exec('BEGIN'); try { for (const [t, ...by] of [['friends', 'a', 'b'], ['stars', 'a', 'b'], ['lines', 'who'], ['tallies', 'who'], ['choices', 'who'], ['people', 'id']]) for (const c of by) db.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).run(id); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    dares = dares.filter(d => d.to !== id); for (const ws of [...hall]) if (ws.me?.id === id) { free(ws); hall.delete(ws); ws.close(1008); } for (const k of [...counts.keys()]) if (k.includes(id)) counts.delete(k); for (const ws of hall) if (ws.me && (pals.includes(ws.me.id) || (ws.met ?? []).some(f => f.id === id))) know(ws); news();
+  }
   const refuse = (ws, why) => { send(ws, { t: 'no', why }); ws.close(1008); };
 
   // ------------------------------------------------ plain web requests
@@ -146,7 +157,7 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
   const address = q => (proxy && String(q.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim()) || q.socket.remoteAddress || '?', fine = o => origins.includes(o);
   const read = (q, most = 2000) => new Promise((ok, no) => { let s = ''; q.setEncoding('utf8'); q.on('data', c => { s += c; if (s.length > most) { no(new Error('long')); q.destroy(); } }); q.on('end', () => { try { const d = JSON.parse(s || '{}'); d && typeof d === 'object' ? ok(d) : no(new Error('odd')); } catch (e) { no(e); } }); q.on('error', no); });
   const http = createServer(async (q, r) => {
-    const o = q.headers.origin, head = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin', ...(fine(o) && { 'access-control-allow-origin': o, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT', 'access-control-max-age': '600' }) }, say = (code, d) => { r.writeHead(code, head); r.end(JSON.stringify(d)); };
+    const o = q.headers.origin, head = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin', ...(fine(o) && { 'access-control-allow-origin': o, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-max-age': '600' }) }, say = (code, d) => { r.writeHead(code, head); r.end(JSON.stringify(d)); };
     try {
       const path = new URL(q.url, 'http://x').pathname, pass = /^Bearer (.+)$/.exec(q.headers.authorization ?? '')?.[1]; if (q.method === 'OPTIONS') { r.writeHead(fine(o) ? 204 : 403, head); return r.end(); } if (path === '/health') return say(200, { ok: true }); if (o && !fine(o)) return say(403, { error: 'bad' }); if (!bump('q' + address(q), 240, 60e3)) return say(429, { error: 'busy' });
       if (path === '/games' && q.method === 'POST') {
@@ -157,8 +168,13 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
       if (path === '/me' || path === '/me/all' || path === '/me/email') {
         const me = await who(pass); if (!me) return say(401, { error: 'bad' });
         if (path === '/me' && q.method === 'GET') { const s = sql.score.get(me.id), p = sql.person.get(me.id); return say(200, { name: me.name, look: p?.look ?? null, won: s.won ?? 0, lost: s.lost ?? 0, drawn: s.drawn ?? 0, puzzles: p?.puzzles ? JSON.parse(p.puzzles) : null, playing: sql.mine.all(me.id).map(x => { const b = JSON.parse(x.body), foe = b.seats.find(s => s && s.sub !== me.id); return { id: x.id, with: foe?.name, days: !!b.match.time?.days }; }) }); }
+        if (path === '/me' && q.method === 'DELETE') {
+          if (!remove) return say(503, { error: 'off' }); if (!bump('x' + me.id, 10, HOUR)) return say(429, { error: 'busy' }); gone.set(me.id, Date.now() + HOUR);
+          try { await remove(me.id); } catch (e) { gone.delete(me.id); log('An account could not be deleted:', e.message); return say(502, { error: 'kept' }); } // nothing has been touched yet
+          try { erase(me.id); } catch (e) { log(`The sign-in account ${me.id} is deleted, but not all of its games and numbers:`, e.message); throw e; } return say(200, { gone: true });
+        }
         if (path === '/me/email' && q.method === 'POST') { if (!move) return say(503, { error: 'off' }); if (!bump('e' + me.id, 10, HOUR)) return say(429, { error: 'busy' }); return say(200, { how: await move(me.id) }); }
-        if (path === '/me/all' && q.method === 'POST') { if (!bump('a' + me.id, LIMIT.synced, HOUR)) return say(429, { error: 'busy' }); const d = await read(q, 9e5), a = share({ db, sql }, me.id, d); return a ? say(200, a) : say(400, { error: 'bad' }); }
+        if (path === '/me/all' && q.method === 'POST') { if (!bump('a' + me.id, LIMIT.synced, HOUR)) return say(429, { error: 'busy' }); const d = await read(q, 9e5); if (gone.has(me.id)) return say(401, { error: 'bad' }); const a = share({ db, sql }, me.id, d); return a ? say(200, a) : say(400, { error: 'bad' }); }
       }
       if (['/coach', '/ask'].includes(path) && q.method === 'POST') return say(...await answer(path, write ? await read(q, 9000) : null, { write, said, log, allow: () => bump('c' + address(q), LIMIT.told, HOUR) && bump('coach', LIMIT.toldAll, DAY) }));
       say(404, { error: 'gone' });
@@ -179,12 +195,12 @@ export function start({ port = 5190, origins = ['http://localhost:5180'], data =
       ws.on('close', () => { clearTimeout(shy); const c = open.get(ip) - 1; c > 0 ? open.set(ip, c) : open.delete(ip); if (hall.delete(ws)) free(ws); news(); const g = ws.game; if (!g) return; g.sockets.delete(ws); for (const s of g.sockets) send(s, state(g, s.side)); rest(g); }); ws.asked = Date.now(); ws.ping();
     });
   });
-  const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.asked = Date.now(); ws.ping(); } const now = Date.now(); for (const [k, c] of counts) if (c.until < now) counts.delete(k); }, 25e3);
+  const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.asked = Date.now(); ws.ping(); } const now = Date.now(); for (const [k, c] of counts) if (c.until < now) counts.delete(k); for (const [k, t] of gone) if (t < now) gone.delete(k); }, 25e3);
   const sweep = () => { const n = sql.old.run(Date.now() - 180 * DAY, Date.now() - 30 * DAY).changes; if (n) log(`Cleared ${n} old games.`); }; sweep(); const broom = setInterval(sweep, 6 * HOUR); for (const { id } of sql.live.all()) { const g = find(id); if (g.match.flag()) put(g); rest(g); }
   return new Promise((ok, no) => { http.once('error', no); http.listen(port, () => ok({ port: http.address().port, tables, close: () => new Promise(done => { clearInterval(pulse); clearInterval(broom); clearTimeout(due); for (const g of tables.values()) clearTimeout(g.timer); for (const ws of wss.clients) ws.terminate(); http.close(() => { db.close(); done(); }); http.closeAllConnections(); }) })); });
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  const e = process.env, s = await start({ port: +(e.PORT ?? 5190), origins: list(e.ORIGINS ?? 'http://localhost:5180'), data: e.DATA ?? new URL('./data/games.db', import.meta.url).pathname, signIn: (e.SIGN_IN ?? 'http://localhost:8080/realms/chess').replace(/\/$/, ''), client: e.SIGN_IN_CLIENT ?? 'chess-website', proxy: e.TRUST_PROXY === '1', write: azure(e), move: accounts({ signIn: (e.SIGN_IN ?? 'http://localhost:8080/realms/chess').replace(/\/$/, ''), secret: e.SIGN_IN_SECRET }) });
+  const e = process.env, s = await start({ port: +(e.PORT ?? 5190), origins: list(e.ORIGINS ?? 'http://localhost:5180'), data: e.DATA ?? new URL('./data/games.db', import.meta.url).pathname, signIn: (e.SIGN_IN ?? 'http://localhost:8080/realms/chess').replace(/\/$/, ''), client: e.SIGN_IN_CLIENT ?? 'chess-website', proxy: e.TRUST_PROXY === '1', write: azure(e), ...accounts({ signIn: (e.SIGN_IN ?? 'http://localhost:8080/realms/chess').replace(/\/$/, ''), secret: e.SIGN_IN_SECRET }) });
   console.log(`The game server is listening on port ${s.port}.`); for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => s.close().then(() => process.exit(0)));
 }
