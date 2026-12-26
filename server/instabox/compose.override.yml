@@ -1,0 +1,6 @@
+# On Instabox the main disk is small, so the sign-in service runs from /data (see sign-in.service) and only its database is a container.
+services:
+  sign-in: { profiles: [elsewhere] }
+  database:
+    ports: ["127.0.0.1:5433:5432"]
+    mem_limit: 300m

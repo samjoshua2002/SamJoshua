@@ -1,0 +1,25 @@
+# Keycloak from /data/workspace/sam-joshua-chess/sign-in. Settings come from sign-in.env beside it, which only root can read.
+[Unit]
+Description=Chess sign-in (Keycloak)
+After=network-online.target docker.service
+Wants=network-online.target
+RequiresMountsFor=/data
+
+[Service]
+User=chess-signin
+EnvironmentFile=/data/workspace/sam-joshua-chess/sign-in.env
+WorkingDirectory=/data/workspace/sam-joshua-chess/sign-in
+ExecStart=/data/workspace/sam-joshua-chess/sign-in/bin/kc.sh start --optimized
+Restart=always
+RestartSec=10
+MemoryMax=1200M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/data/workspace/sam-joshua-chess/sign-in/data
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target
