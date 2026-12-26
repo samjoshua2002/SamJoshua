@@ -9,7 +9,7 @@ export const create = (game, token) => call('/games', { method: 'POST', body: ga
 export const peek = id => call('/games/' + encodeURIComponent(id));
 export const profile = token => call('/me', { token });
 /** What the coach says about a move. The server writes it with Azure; if it cannot, the caller has a sentence of its own. */
-let mute = false; const AI = import.meta.env.PROD ? '/api' : SERVER, words = async (path, body) => { if (!AI || mute) throw new Error('No server.'); try { return await call(path, { method: 'POST', body, at: AI, ms: 12e3 }); } catch (e) { if (e.code === 'gone') mute = true; throw e; } };
+let mute = false; const AI = SERVER, words = async (path, body) => { if (!AI || mute) throw new Error('No server.'); try { return await call(path, { method: 'POST', body, at: AI, ms: 12e3 }); } catch (e) { if (e.code === 'gone') mute = true; throw e; } };
 export const coach = body => words('/coach', body);
 /** What a character answers when you type to them. */
 export const ask = body => words('/ask', body);
