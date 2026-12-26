@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily copy of the chess games and accounts
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/data/workspace/sam-joshua-chess/instabox/backup.sh
+TimeoutStartSec=10min
+Nice=10

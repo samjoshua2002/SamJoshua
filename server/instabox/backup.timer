@@ -1,0 +1,10 @@
+[Unit]
+Description=Copies the chess games and accounts every night
+
+[Timer]
+OnCalendar=*-*-* 03:40
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
