@@ -109,7 +109,7 @@ const pieces = () => { if (sound.fx || music.refused('fx')) return; sound.setFx(
 const upright = matchMedia('(max-aspect-ratio: 9/10)'), short = () => document.querySelectorAll('.what').forEach(d => { d.open = !upright.matches; }); short(); upright.addEventListener('change', short);
 const stick = $('.joystick'), fetchGame = () => import('./play/app.js'), openGame = (from = stick, first) => fetchGame().then(m => { if (navigator.userActivation?.hasBeenActive ?? true) pieces(); else addEventListener('pointerdown', pieces, { once: true }); m.open({ sound, music, still, from, first, closed: hushed }); }).catch(e => console.warn('The game could not be opened.', e)); stick.onclick = () => openGame(); stick.addEventListener('pointerenter', fetchGame, { once: true });
 addEventListener('popstate', () => { if (location.hash.startsWith('#play')) openGame(); else if ($('#play')) fetchGame().then(m => m.close(true)); });
-{ const p = new URLSearchParams(location.search); if (location.hash.startsWith('#play') || p.has('game') || (p.has('state') && (p.has('code') || p.has('error')))) openGame(); }
+{ const p = new URLSearchParams(location.search); if (p.get('state') === 'out') history.replaceState(null, '', location.pathname + '#play'); /* back from signing out */ if (location.hash.startsWith('#play') || p.has('game') || (p.has('state') && (p.has('code') || p.has('error')))) openGame(); }
 
 // the end of the page: a pawn starts a game, and the address can be copied
 pushes($('.edge'), { sound, still, start: openGame }); $('.edge').addEventListener('pointerenter', fetchGame, { once: true });

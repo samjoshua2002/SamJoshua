@@ -20,7 +20,7 @@ const waiting = store => { const need = new Set(store.get('log').filter(g => g.w
 
 /** A small board that only shows a position. */
 function still(host, b, label) { const x = makeBoard(host, { label }); x.el.tabIndex = -1; x.el.removeAttribute('role'); x.el.setAttribute('role', 'img'); x.el.classList.add('shown'); const w = Math.floor(host.clientWidth / 8) * 8; if (w) host.style.width = host.style.height = w + 'px'; if (b.side < 0) x.flip(true); x.set(parse(b.fen, b.variant), { last: [b.from, b.to], badge: { s: b.to, html: badge(b.kind, KINDS[b.kind].name) }, jump: true }); return x; }
-const bar = t => `<span class="wdl" aria-hidden="true">${[['won', t.won], ['drawn', t.drawn], ['lost', t.lost]].filter(x => x[1]).map(([k, n]) => `<i class="${k}" style="flex:${n}" data-tip="${n} ${k}"></i>`).join('')}</span>`;
+const bar = t => `<span class="wdl" aria-hidden="true">${[['won', t.won], ['drawn', t.drawn], ['lost', t.lost]].filter(x => x[1]).map(([k, n]) => `<i class="${k === 'won' ? 'won-of' : k}" style="flex:${n}" data-tip="${n} ${k}"></i>`).join('')}</span>`;
 
 export function statsScreen(view, { range = 'all' } = {}, c) {
   const { store } = c; let stop = false, busy = ''; catchUp(store); c.scenery(null); view.closest('#play').classList.remove('ink');
@@ -60,7 +60,7 @@ function tales(s, k, life) {
   if (s.acc !== null) l.push({ at: scene('lamp', ['queen', 'umber', 75, 8]), lead: 'How close to the computer’s choice', big: s.acc, of: 'accuracy', more: `Best game ${s.finest.acc}, against ${esc(against(s.finest))}.` });
   if (s.best) l.push({ at: { ...scene('pond'), bare: true }, lead: 'Your best move', word: numbered(s.best), mark: s.best.kind, more: `${KINDS[s.best.kind].name}, against ${esc(against(s.best))} on ${date(s.best.at)}.`, board: s.best });
   if (s.puzzles.solved) l.push({ at: scene('paper', ['bishop', 'amber', 75, 9]), lead: 'Solved on the first try', big: s.puzzles.solved, of: s.puzzles.solved === 1 ? 'puzzle' : 'puzzles', more: `Out of ${s.puzzles.tried}. Your best run is ${s.puzzles.best}.` });
-  l.push({ at: { ...scene('bronze'), bare: true }, lead: k === 'all' ? 'All of it' : `That was your ${when}`, word: 'Yours to keep', more: 'Save the picture or send it to someone. The numbers stay in this browser.', last: true }); return l;
+  l.push({ at: { ...scene('bronze'), bare: true }, lead: k === 'all' ? 'All of it' : `That was your ${when}`, word: 'Yours to keep', more: 'Save the picture or send it to someone. Nobody sees your numbers unless you share them.', last: true }); return l;
 }
 export function recapScreen(view, { range = 'all' }, c) {
   const { store } = c; catchUp(store); const s = facts(store, range), l = tales(s, range, streak(store.get('days'))); let at = -1, timer = 0, url = '';

@@ -13,7 +13,9 @@ let mute = false; const AI = SERVER || (import.meta.env.PROD ? '/api' : ''), wor
 export const coach = body => words('/coach', body);
 /** What a character answers when you type to them. */
 export const ask = body => words('/ask', body);
-export const savePuzzles = (token, puzzles) => call('/me/puzzles', { method: 'PUT', body: puzzles, token });
+/** After Google has confirmed another address: makes it the account's own. */
+export const settle = token => call('/me/email', { method: 'POST', body: {}, token, ms: 15e3 });
+export const sync = (token, bundle) => call('/me/all', { method: 'POST', body: bundle, token, ms: 15e3 });
 /** Joins a game and stays joined: if the line drops it calls again, and the server sends how things stand. */
 export function connect({ id, key, name, look, token }, on) {
   let ws = null, tries = 0, over = false, timer = 0, beat = 0; const queue = [];

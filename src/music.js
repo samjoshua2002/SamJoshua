@@ -13,11 +13,14 @@ export function paint() {
   document.querySelectorAll('[data-sound]').forEach(b => { b.toggleAttribute('data-heard', sound.on); const t = `Sound: ${sound.music && sound.fx ? 'music and effects' : sound.music ? 'music only' : sound.fx ? 'effects only' : 'off'}`; b.setAttribute('aria-label', t); b.title = t; b.setAttribute('aria-expanded', !!el && !el.hidden && by === b); });
   el?.querySelectorAll('[role=switch]').forEach(b => b.setAttribute('aria-checked', sound[b.dataset.of]));
 }
+/** Switches 'music' or 'fx' on or off, and remembers it. */
+export function toggle(k) { const v = !sound[k]; SET[k](v); try { localStorage.setItem(KEEP[k][0], KEEP[k][v ? 1 : 2]); } catch { /* not kept */ } paint(); if (k === 'fx' && v) setTimeout(() => sound.play('down'), 260); }
+export const heard = k => sound[k];
 function build() {
   el = document.createElement('div'); el.id = 'sounds'; el.hidden = true; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Sound');
   const row = (k, icon, name, more) => `<button role="switch" data-of="${k}" aria-checked="false">${icon}<span><b>${name}</b><small>${more}</small></span><i></i></button>`;
   el.innerHTML = row('music', NOTE, 'Music', `${sound.SONG.name}, ${sound.SONG.by}`) + row('fx', PAWN, 'Sound effects', 'Pieces, taps and wins'); document.body.append(el);
-  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.of, v = !sound[k]; SET[k](v); try { localStorage.setItem(KEEP[k][0], KEEP[k][v ? 1 : 2]); } catch { /* not kept */ } paint(); if (k === 'fx' && v) setTimeout(() => sound.play('down'), 260); };
+  el.onclick = e => { const b = e.target.closest('button'); if (b) toggle(b.dataset.of); };
   addEventListener('pointerdown', e => { if (!el.hidden && !el.contains(e.target) && !by?.contains(e.target)) close(); }, true); addEventListener('resize', () => close());
   addEventListener('keydown', e => { if (el.hidden) return; if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); const b = by; close(); b?.focus(); } else if (el.contains(e.target) && e.key !== 'Tab') e.stopImmediatePropagation(); }, true);
 }

@@ -43,3 +43,8 @@
 @media (max-width: 760px) { [data-theme=mono] .words { max-width: none; } }
 @media (max-aspect-ratio: 9/10) { [data-theme=mono] #contact { background: #ffb04d !important; } [data-theme=mono] #contact h2 { background: none; } [data-theme=mono] .field.tall { background: repeating-conic-gradient(#6d6d6d 0 25%, #ececec 0 50%) 0 0 / 25% 25%; } }
 [data-theme=mono] .ground-of div { background-image: repeating-conic-gradient(rgba(0, 0, 0, .075) 0 25%, transparent 0 50%); } [data-theme=mono] .ground-of i { background: #ffb04d; }
+
+[data-theme=mono] .page-of .deal { --won: #ffb04d; --drawn: #fff; --lost: #5a5a5a; }
+[data-theme=mono] #play[data-on=recap] .scene-of { --pond-sky: #333; --pond-low: #121212; --pond-ground: #0c0c0c; --lamp-ground: #0c0c0c; } [data-theme=mono] .mine-of .box:is(.acc, .opened) { background: #0c0c0c; --soft: #c9c9c9; }
+[data-theme=mono] .told-of { --won: #ffb04d; --drawn: #fff; --lost: #6b6b6b; }
+[data-theme=mono] .cover.select-of { --chosen: #ffb04d; }

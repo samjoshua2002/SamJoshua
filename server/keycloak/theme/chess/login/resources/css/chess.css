@@ -43,3 +43,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) { body::before, main { animation: none; } }
 /* a message from the service has no box of its own and keeps clear of the fields */
 .pf-v5-c-alert.pf-m-inline { border: 0; background: none; padding: 0; margin: 0 0 18px; box-shadow: none; order: -1; } .pf-v5-c-login__main-body:has(> .pf-v5-c-alert) { display: flex; flex-direction: column; }
+
+/* pages reached from the website, to change one thing: Save and the way back sit side by side */
+.pf-v5-c-form__actions { display: flex; gap: 10px; } .pf-v5-c-form__actions > .pf-m-primary { flex: 2; width: auto; } #kc-cancel { flex: 1; height: 46px; padding: 0 14px; background: none; font-size: 16px; font-weight: 600; transition: background .15s, color .15s; } #kc-cancel:hover { background: var(--text); color: var(--ink); }
+h1:has(+ .why) { margin-bottom: 12px; } .why { margin: 0 0 24px; color: var(--soft); } #kc-passwd-update-form div.pf-v5-c-check { margin: 0; }
+@media (max-aspect-ratio: 9/10) { body:is([data-page-id=login-login-update-profile], [data-page-id=login-login-update-password]) { --pic: 40svh; } body #kc-passwd-update-form #kc-form-options { text-align: left; } }
+.at { position: relative; } .at::before { content: '@'; position: absolute; left: 14px; top: 0; line-height: 46px; color: var(--soft); font-weight: 600; } .at > input:not([type=checkbox]) { padding-left: 33px !important; } .mail { margin: 0; color: var(--soft); font-size: 15px; }
